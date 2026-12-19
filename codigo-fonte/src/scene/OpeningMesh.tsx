@@ -1,3 +1,4 @@
+import { updateOpening } from '../store/actions'
 import { memo, useMemo, type ReactElement } from 'react'
 import * as THREE from 'three'
 import type { Opening, Wall } from '../types'
@@ -47,7 +48,7 @@ export const OpeningMesh = memo(function OpeningMesh({ o, wall }: { o: Opening; 
   const iy = o.type === 'door' ? (h - fr) / 2 : h / 2
   const hingeSide = o.hinge === 'left' ? -1 : 1
 
-  const leaf = (key: string, lw: number, lh: number, x: number, y: number, z: number, glassy = false, thick = 0.04) => {
+  const leaf = (key: string, lw: number, lh: number, x: number, y: number, z: number, glassy = false, thick = o.leaf ?? 0.04) => {
     const p: ReactElement[] = []
     const f = 0.05
     if (glassy) {
@@ -147,5 +148,13 @@ export const OpeningMesh = memo(function OpeningMesh({ o, wall }: { o: Opening; 
     }
   }
 
-  return <group position={[o.offset - L / 2, y0, 0]}>{children}</group>
+  const toggle = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation()
+    if (o.type === 'door' || o.type === 'window') void updateOpening(o.id, { openAngle: o.openAngle > 1 ? 0 : 90 })
+  }
+  return (
+    <group position={[o.offset - L / 2, y0, 0]} onDoubleClick={toggle}>
+      {children}
+    </group>
+  )
 })

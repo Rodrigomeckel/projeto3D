@@ -1,11 +1,26 @@
-STUDIO ARCH 3D
-==============
+STUDIO ARCH 3D - VERSAO 2 (Construcao e Planta Baixa)
+=====================================================
 COMO USAR: descompacte o zip e de dois cliques em index.html (Chrome/Edge/Firefox).
 Nao precisa instalar nada nem ter internet. Tambem funciona com o Live Server do VS Code.
+
+NOVIDADES DA V2
+- Sistema de medidas reais (m ou cm, casas decimais) em Configuracoes; 2D e 3D usam as mesmas medidas.
+- Planta 2D: reguas, coordenadas do cursor, escala, grade, cotas (linhas de extensao), cota total.
+- Ferramentas: parede livre / horizontal (H) / vertical (U) / diagonal 45 (L), divisoria (P),
+  ambiente retangular (R), ambiente de forma livre (A), medir distancia/area (M), detectar ambientes.
+- Digite a medida enquanto desenha (ex.: 450 = 4,50 m) e tecle Enter.
+- Snap: pontas, pontos medios, corpo de parede (T), grade, alinhamento com paredes e moveis.
+  Alt = snap desligado; Ctrl = precisao de 1 cm; S liga/desliga a grade.
+- Ambientes detectados automaticamente (area, perimetro, forma livre/irregular).
+- Portas e janelas com medidas reais, validacao de encaixe; duplo clique na porta (3D) abre/fecha.
+- Modo Corte (secao horizontal com altura ajustavel) e Maquete.
+- Painel de Validacao geometrica (barra inferior): erros, alertas, informacoes.
+- Pisos: aba "Pisos" tem agora "Objetos de piso" (tapetes, passadeira, capacho, soleira, tablado, degrau).
+- Salvamento com migracao automatica de projetos antigos (JSON v1 continua abrindo).
+
+MODELOS 3D: moveis (Kenney Furniture Kit), arvores/carros/predios (Kenney e Quaternius), todos CC0.
 
 CUIDADOS
 - Os projetos ficam salvos no navegador (IndexedDB), ligados ao endereco/pasta do arquivo. Abra sempre o index.html do mesmo lugar.
 - Limpar dados do navegador apaga os projetos: use Exportar > Projeto (.json) como backup.
 - Precisa de aceleracao de hardware (WebGL) ativada.
-
-Codigo-fonte em codigo-fonte/ (npm install, npm run dev, npm run build).

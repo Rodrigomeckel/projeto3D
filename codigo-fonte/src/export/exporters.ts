@@ -1,3 +1,4 @@
+import { withConnections } from '../utils/connections'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { jsPDF } from 'jspdf'
@@ -8,7 +9,8 @@ import { migrateDoc } from '../projects/migrate'
 import { saveProject } from '../projects/db'
 import { openDoc } from '../projects/session'
 import { uid } from '../utils/id'
-import { bounds, computeExtensions, fmtArea, fmtM, roomArea, wallLength, wallPolygon, wallDir, wallNormalA, add, mul } from '../utils/geometry'
+import { polyCentroid, roomPoly } from '../utils/poly'
+import { bounds, computeExtensions, fmtArea, fmtM, roomArea, roomPerimeter, wallLength, wallPolygon, wallDir, wallNormalA, add, mul } from '../utils/geometry'
 import { OPENING_STYLE_BY_ID } from '../furniture/catalog'
 
 const safeName = (s: string) => s.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().replace(/\s+/g, '-') || 'projeto'
@@ -25,7 +27,7 @@ export function download(blob: Blob, filename: string) {
 }
 
 export function exportJSON(doc: ProjectDoc) {
-  const blob = new Blob([JSON.stringify({ ...doc, updatedAt: Date.now() }, null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify({ ...withConnections(doc), updatedAt: Date.now() }, null, 2)], { type: 'application/json' })
   download(blob, `${safeName(doc.name)}.studioarch.json`)
 }
 
@@ -135,7 +137,8 @@ export function exportPDF(doc: ProjectDoc) {
   pdf.setFont('helvetica', 'normal')
   for (const r of Object.values(doc.rooms)) {
     pdf.setFillColor(244, 244, 241)
-    pdf.rect(X(r.x), Y(r.y), r.w * k, r.d * k, 'F')
+    const rp = roomPoly(r)
+    pdf.lines(rp.slice(1).map((p, i) => [(p.x - rp[i].x) * k, (p.y - rp[i].y) * k] as [number, number]), X(rp[0].x), Y(rp[0].y), [1, 1], 'F', true)
   }
   // paredes
   const ext = computeExtensions(doc.walls)
@@ -198,14 +201,15 @@ export function exportPDF(doc: ProjectDoc) {
   // textos dos ambientes
   pdf.setTextColor(20)
   for (const r of Object.values(doc.rooms)) {
-    const cx = X(r.x + r.w / 2)
-    const cy = Y(r.y + r.d / 2)
+    const cen = r.poly ? polyCentroid(roomPoly(r)) : { x: r.x + r.w / 2, y: r.y + r.d / 2 }
+    const cx = X(cen.x)
+    const cy = Y(cen.y)
     pdf.setFontSize(10)
     pdf.setFont('helvetica', 'bold')
     pdf.text(r.name, cx, cy - 3, { align: 'center' })
     pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(8)
-    pdf.text(`${fmtM(r.w)} x ${fmtM(r.d)}`, cx, cy + 1, { align: 'center' })
+    pdf.text(r.poly ? `perim. ${fmtM(roomPerimeter(r))}` : `${fmtM(r.w)} x ${fmtM(r.d)}`, cx, cy + 1, { align: 'center' })
     pdf.text(fmtArea(roomArea(r)), cx, cy + 5, { align: 'center' })
   }
   // cotas externas (comprimento do eixo de cada parede externa)

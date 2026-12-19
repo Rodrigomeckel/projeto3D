@@ -8,6 +8,7 @@ import { getFixedMaterial, getThreeMaterial } from '../materials/textures'
 import { DEG } from '../utils/geometry'
 import { beginItemDrag, entityClick } from './interaction'
 import { getCustomScene, isCustom, customId } from '../furniture/custom'
+import { FURNITURE_MODEL, fitClone, useModel } from '../furniture/models'
 
 const SEL = '#e0a458'
 const FIXED: Slot[] = ['metal', 'chrome', 'dark', 'screen', 'white', 'glass', 'mirror', 'leaf', 'leaf2', 'soil', 'wood', 'light']
@@ -28,11 +29,14 @@ function CustomBody({ item }: { item: Item }) {
 const ItemMesh = memo(function ItemMesh({ item, selected }: { item: Item; selected: boolean }) {
   const custom = isCustom(item.catalogId)
   const cat = CATALOG_BY_ID[item.catalogId]
+  const fm = FURNITURE_MODEL[item.catalogId]
+  const model = useModel(fm?.key)
+  const glb = useMemo(() => (model ? fitClone(model, item.w, item.h, item.d, fm?.rot ?? 0) : null), [model, item.w, item.h, item.d, fm])
   const geos = useMemo(() => {
-    if (custom) return new Map<Slot, THREE.BufferGeometry>()
+    if (custom || model) return new Map<Slot, THREE.BufferGeometry>()
     const parts = buildParts(cat?.model ?? 'block', item.w, item.h, item.d, cat?.opts ?? {})
     return mergeBySlot(parts)
-  }, [cat, custom, item.w, item.h, item.d])
+  }, [cat, custom, model, item.w, item.h, item.d])
   useEffect(() => () => geos.forEach((g) => g.dispose()), [geos])
   const main = useMemo(() => getThreeMaterial(item.mat, 'object'), [item.mat])
   const accent = useMemo(() => getThreeMaterial(item.mat2 ?? item.mat, 'object'), [item.mat, item.mat2])
@@ -52,6 +56,7 @@ const ItemMesh = memo(function ItemMesh({ item, selected }: { item: Item; select
     <group position={[item.x, item.elev, item.z]} rotation={[0, item.rot * DEG, 0]}>
       <group onClick={(e) => entityClick(e, item.id, 'item')} onPointerDown={dragStart} userData={{ kind: 'item', id: item.id }}>
         {custom && <CustomBody item={item} />}
+        {glb && <primitive object={glb} />}
         {[...geos.entries()].map(([slot, g]) => {
           let m: THREE.Material
           if (slot === 'main') m = main
@@ -81,9 +86,12 @@ export function Furniture() {
   const items = useStore((s) => s.doc.items)
   const selection = useStore((s) => s.selection)
   const sel = useMemo(() => new Set(selection), [selection])
+  const cutH = useStore((s) => (s.mode === 'cut' ? s.cutHeight : null))
   return (
     <group>
-      {Object.values(items).map((it) => (
+      {Object.values(items)
+        .filter((it) => cutH == null || it.elev < cutH - 0.02)
+        .map((it) => (
         <ItemMesh key={it.id} item={it} selected={sel.has(it.id)} />
       ))}
     </group>

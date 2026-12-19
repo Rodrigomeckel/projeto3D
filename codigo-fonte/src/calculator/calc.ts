@@ -1,7 +1,8 @@
 import type { ProjectDoc, Room } from '../types'
 import { getMaterialDef } from '../materials/library'
 import { ROOM_TYPES } from '../store/defaults'
-import { bounds, roomArea, roomPerimeter, wallLength } from '../utils/geometry'
+import { bounds, closestOnSegment, roomArea, roomPerimeter, wallLength } from '../utils/geometry'
+import { pointInPoly, roomPoly } from '../utils/poly'
 
 export interface RoomCalc {
   id: string
@@ -49,8 +50,12 @@ function bordering(doc: ProjectDoc, r: Room) {
     const cx = w.a.x + ((w.b.x - w.a.x) * o.offset) / (Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1)
     const cy = w.a.y + ((w.b.y - w.a.y) * o.offset) / (Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1)
     const t = w.thickness / 2 + 0.04
-    const inOuter = cx >= r.x - t && cx <= r.x + r.w + t && cy >= r.y - t && cy <= r.y + r.d + t
-    const inInner = cx > r.x + 0.01 && cx < r.x + r.w - 0.01 && cy > r.y + 0.01 && cy < r.y + r.d - 0.01
+    const poly = roomPoly(r)
+    let dEdge = Infinity
+    for (let i = 0; i < poly.length; i++) dEdge = Math.min(dEdge, closestOnSegment({ x: cx, y: cy }, poly[i], poly[(i + 1) % poly.length]).dist)
+    const inside = pointInPoly({ x: cx, y: cy }, poly)
+    const inOuter = inside || dEdge <= t
+    const inInner = inside && dEdge > 0.01
     if (inOuter && !inInner) sum += o.width * o.height
   }
   return sum

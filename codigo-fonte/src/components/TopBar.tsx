@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  Box, Calculator, Camera, Check, Download, FolderOpen, HelpCircle, Loader2, Redo2, Save, Settings, Undo2, Upload, AlertTriangle, Map as MapIcon, Columns2, Eye, Presentation, Image as ImageIcon, Footprints, PenLine, Axis3d,
+  Box, Calculator, Camera, Check, Download, FolderOpen, HelpCircle, Loader2, Redo2, Save, Settings, Undo2, Upload, AlertTriangle, Map as MapIcon, Columns2, Eye, Presentation, Image as ImageIcon, Footprints, PenLine, Axis3d, Scissors,
 } from 'lucide-react'
 import { useStore, type ViewMode } from '../store/useStore'
 import { renameProject } from '../store/actions'
@@ -11,6 +11,7 @@ import { setMode } from '../store/ui'
 const MODES: Array<{ id: ViewMode; label: string; icon: React.ReactNode }> = [
   { id: 'edit', label: 'Edição', icon: <PenLine size={14} /> },
   { id: 'maquete', label: 'Maquete', icon: <Box size={14} /> },
+  { id: 'cut', label: 'Corte', icon: <Scissors size={14} /> },
   { id: 'presentation', label: 'Apresentação', icon: <Presentation size={14} /> },
   { id: 'render', label: 'Render', icon: <ImageIcon size={14} /> },
   { id: 'walk', label: 'Passeio', icon: <Footprints size={14} /> },
@@ -82,7 +83,7 @@ export function TopBar() {
         ))}
       </div>
 
-      {(mode === 'edit' || mode === 'maquete') && (
+      {(mode === 'edit' || mode === 'maquete' || mode === 'cut') && (
         <div className="flex rounded-lg border border-[var(--line)] bg-[#0e1218] p-0.5">
           {(
             [

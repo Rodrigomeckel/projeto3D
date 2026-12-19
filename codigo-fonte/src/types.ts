@@ -44,6 +44,8 @@ export interface Opening {
   /** altura do peitoril (janelas) */
   sill: number
   hinge: 'left' | 'right'
+  /** espessura da folha da porta / quadro da janela (m); padrão 0,04 */
+  leaf?: number
   /** 1 = abre para a face A, -1 = abre para a face B */
   swing: 1 | -1
   /** ângulo de abertura da folha (graus) */
@@ -61,9 +63,14 @@ export type RoomType =
   | 'circulacao'
   | 'outro'
 
-/** Ambiente retangular. x,y,w,d descrevem a área LIVRE interna (face a face das paredes). */
+/**
+ * Ambiente. x,y,w,d descrevem a área LIVRE interna (face a face das paredes); para ambientes
+ * com formato livre, `poly` guarda o polígono real e x,y,w,d são apenas a caixa envolvente.
+ */
 export interface Room {
   id: string
+  /** polígono da área livre (metros). Ausente = retângulo x,y,w,d */
+  poly?: Vec2[]
   name: string
   type: RoomType
   x: number
@@ -120,6 +127,37 @@ export interface Settings {
   exposure: number
   buildingContext: boolean
   floorSlab: boolean
+  /** unidade de exibição das medidas (os dados são sempre guardados em metros) */
+  unit: 'm' | 'cm'
+  /** casas decimais exibidas (0–3) */
+  precision: number
+  showRulers: boolean
+  /** encaixe geométrico: pontas, pontos médios, paredes, alinhamentos */
+  snapGeo: boolean
+  /** alinhar também com móveis/objetos */
+  snapObjects: boolean
+  /** medidas padrão de portas e janelas (m) */
+  doorW: number
+  doorEntryW: number
+  winW: number
+  winH: number
+  winSill: number
+}
+
+/** Cota manual (linha de dimensão) entre dois pontos. */
+export interface Dim {
+  id: string
+  a: Vec2
+  b: Vec2
+  /** afastamento da linha principal em relação à medida (m, com sinal) */
+  offset: number
+}
+
+/** Ligação entre paredes (calculada ao salvar; a planta é a fonte de verdade). */
+export interface Connection {
+  walls: string[]
+  at: Vec2
+  kind: 'corner' | 'tee' | 'cross' | 'inline'
 }
 
 export interface CalcSettings {
@@ -139,7 +177,7 @@ export interface CalcSettings {
 }
 
 export interface ProjectDoc {
-  schema: 1
+  schema: 2
   id: string
   name: string
   createdAt: number
@@ -149,8 +187,11 @@ export interface ProjectDoc {
   openings: Record<string, Opening>
   rooms: Record<string, Room>
   items: Record<string, Item>
+  dims: Record<string, Dim>
+  /** derivado das paredes; gravado para consulta/exportação */
+  connections?: Connection[]
   views: SavedView[]
   calc: CalcSettings
 }
 
-export type EntityKind = 'wall' | 'opening' | 'room' | 'item'
+export type EntityKind = 'wall' | 'opening' | 'room' | 'item' | 'dim'

@@ -533,6 +533,39 @@ const painting: Builder = (w, h, d, o) => {
 
 const rug: Builder = (w, h, d, o) => (o.round ? [C('main', w / 2, w / 2, h, 0, 0, 0)] : [B('main', w, h, d, 0, 0, 0), B('accent', w - 0.1, h + 0.002, d - 0.1, 0, 0, 0)])
 
+
+// ---------- objetos de piso ----------
+const rugRunner: Builder = (w, h, d) => {
+  const parts: Part[] = [B('main', w, h, d, 0, 0, 0), B('accent', w - 0.08, h + 0.002, d - 0.08, 0, 0, 0)]
+  const n = Math.max(3, Math.round(d / 0.45))
+  for (let i = 0; i < n; i++) parts.push(B('main', w - 0.2, h + 0.004, 0.05, 0, 0, -d / 2 + 0.2 + ((d - 0.4) / Math.max(1, n - 1)) * i))
+  return parts
+}
+const rugCheck: Builder = (w, h, d, o) => {
+  const nx = Number(o.nx ?? 6)
+  const nz = Number(o.nz ?? 4)
+  const cw = w / nx
+  const cd = d / nz
+  const parts: Part[] = []
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) parts.push(B((i + j) % 2 ? 'accent' : 'main', cw, h, cd, -w / 2 + cw * (i + 0.5), 0, -d / 2 + cd * (j + 0.5)))
+  return parts
+}
+const rugFringe: Builder = (w, h, d) => {
+  const parts: Part[] = [B('main', w, h, d, 0, 0, 0), B('accent', w * 0.6, h + 0.002, d * 0.6, 0, 0, 0)]
+  const n = Math.round(w / 0.04)
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) parts.push(B('accent', 0.012, h * 0.7, 0.06, -w / 2 + (w / n) * (i + 0.5), 0, s * (d / 2 + 0.03)))
+  return parts
+}
+const doormat: Builder = (w, h, d) => [B('dark', w, h, d, 0, 0, 0), B('accent', w - 0.06, h + 0.003, d - 0.06, 0, 0, 0), B('dark', w - 0.14, h + 0.005, 0.03, 0, 0, 0)]
+const threshold: Builder = (w, h, d) => [B('metal', w, h, d, 0, 0, 0), B('dark', w, h * 0.4, d * 0.3, 0, h, 0)]
+const platform: Builder = (w, h, d) => {
+  const parts: Part[] = [B('dark', w - 0.04, h - 0.01, d - 0.04, 0, 0, 0)]
+  const n = Math.max(2, Math.round(d / 0.14))
+  for (let i = 0; i < n; i++) parts.push(B('main', w, 0.02, d / n - 0.004, 0, h - 0.02, -d / 2 + (d / n) * (i + 0.5)))
+  return parts
+}
+const step: Builder = (w, h, d) => [B('main', w, h, d, 0, 0, 0), B('accent', w + 0.02, 0.02, d * 0.12, 0, h - 0.02, d / 2 - d * 0.06)]
+
 const curtain: Builder = (w, h, d) => {
   const parts: Part[] = [C('metal', 0.012, 0.012, w + 0.2, 0, h - 0.06, 0, [0, 0, Math.PI / 2])]
   parts[0] = { ...parts[0], p: [0, h - 0.06, 0] }
@@ -612,6 +645,13 @@ export const BUILDERS: Record<string, Builder> = {
   plant,
   painting,
   rug,
+  rugRunner,
+  rugCheck,
+  rugFringe,
+  doormat,
+  threshold,
+  platform,
+  step,
   curtain,
   vase,
   books,

@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
+import { DoorOpen, Eraser, Grid3x3, Magnet, Maximize2, MousePointer2, Minus, MoveHorizontal, MoveVertical, Pentagon, Ruler, ScanSearch, Slash, Square, SquareDashed, ZoomIn, ZoomOut } from 'lucide-react'
 import { useStore } from '../store/useStore'
 import type { Vec2, Wall } from '../types'
 import {
   add, closestOnSegment, computeExtensions, cross, dist, fitOpening, fmtArea, fmtM, mul, norm, openingsOfWall, parseLength, round, snapTo, sub, wallDir, wallLength, wallNormalA, wallPolygon, bounds, DEG,
 } from '../utils/geometry'
-import { addWalls, applyMaterial, createRoom, deleteEntities, moveEntities, moveOpening, moveWallEndpoint, placeOpening, resizeRoom } from '../store/actions'
+import { addDim, addWalls, applyMaterial, createPolygonRoom, createRoom, deleteEntities, detectRooms, moveEntities, moveOpening, moveWallEndpoint, placeOpening, resizeRoom } from '../store/actions'
 import { CATALOG_BY_ID, OPENING_STYLE_BY_ID } from '../furniture/catalog'
 import { itemCorners, snapItemPosition } from '../utils/placement'
 import { placeItem } from '../scene/interaction'
-import { ROOM_TYPES } from '../store/defaults'
+import { ROOM_TYPES, openingDefaults } from '../store/defaults'
+import { snapPlan, type SnapKind } from '../utils/snap'
+import { polyArea, polyBBox, polyCentroid, polyPerimeter, roomPoly } from '../utils/poly'
+import { fmtAreaU, fmtLen, toDisplay, unitLabel } from '../utils/units'
 import { swatchColor } from '../materials/library'
 import { CUSTOM, customId } from '../furniture/custom'
 
@@ -24,7 +27,7 @@ interface View {
   oy: number
 }
 
-type Hit = { kind: 'opening' | 'item' | 'wall' | 'room'; id: string } | null
+type Hit = { kind: 'opening' | 'item' | 'wall' | 'room' | 'dim'; id: string } | null
 interface Guides {
   x?: number
   y?: number
@@ -37,6 +40,7 @@ export function PlanEditor() {
   const [, force] = useState(0)
   const redraw = useCallback(() => force((n) => n + 1), [])
   const size = useRef({ w: 800, h: 600 })
+  ;(window as unknown as { __planView: unknown }).__planView = view
 
   // interação
   const mouse = useRef<Vec2>({ x: 0, y: 0 }) // metros
@@ -51,6 +55,10 @@ export function PlanEditor() {
   const dragMode = useRef<null | { type: 'move' | 'endpoint' | 'opening' | 'roomResize'; ids: string[]; base: ReturnType<typeof useStore.getState>['doc']; start: Vec2; end?: 'a' | 'b'; wallId?: string; moved: boolean }>(null)
   const hover = useRef<Hit>(null)
   const spaceDown = useRef(false)
+  const polyPts = useRef<Vec2[]>([]) // vértices do ambiente livre / polígono de medição
+  const measureA = useRef<Vec2 | null>(null) // 1º ponto da medição de distância
+  const areaDone = useRef<Vec2[] | null>(null) // polígono de área medido (fica visível)
+  const snapKind = useRef<SnapKind>('free')
 
   const doc = useStore((s) => s.doc)
   const selection = useStore((s) => s.selection)
@@ -59,6 +67,8 @@ export function PlanEditor() {
   const showDims = useStore((s) => s.showDims)
   const cameraCmd = useStore((s) => s.cameraCmd)
   const wallKind = useStore((s) => s.wallKind)
+  const wallMode = useStore((s) => s.wallMode)
+  const measureMode = useStore((s) => s.measureMode)
 
   const ext = useMemo(() => computeExtensions(doc.walls), [doc.walls])
 
@@ -109,57 +119,10 @@ export function PlanEditor() {
 
   // ------------------------------------------------ snap
   const snapPoint = useCallback(
-    (raw: Vec2, opts: { from?: Vec2 | null; shift?: boolean; alt?: boolean; noEnd?: boolean } = {}): { p: Vec2; guides: Guides; endpoint: boolean } => {
-      const d = useStore.getState().doc
-      const tol = 12 / view.current.s
-      const g: Guides = {}
-      if (opts.alt) return { p: raw, guides: g, endpoint: false }
-      if (!opts.noEnd) {
-        let best: Vec2 | null = null
-        let bd = tol
-        for (const w of Object.values(d.walls)) {
-          for (const q of [w.a, w.b]) {
-            const dd = dist(raw, q)
-            if (dd < bd) {
-              bd = dd
-              best = q
-            }
-          }
-        }
-        if (best) return { p: { ...best }, guides: g, endpoint: true }
-      }
-      let p = { ...raw }
-      const step = d.settings.snap ? d.settings.gridSize : 0
-      if (opts.from) {
-        const dx = p.x - opts.from.x
-        const dy = p.y - opts.from.y
-        const ang = Math.abs((Math.atan2(dy, dx) / DEG + 360) % 90)
-        const near = Math.min(ang, 90 - ang) < 4
-        if (opts.shift || near) {
-          if (Math.abs(dx) >= Math.abs(dy)) p = { x: p.x, y: opts.from.y }
-          else p = { x: opts.from.x, y: p.y }
-        }
-        const dir = sub(p, opts.from)
-        const L = Math.hypot(dir.x, dir.y)
-        if (step > 0 && L > 0) {
-          const nl = Math.max(step, snapTo(L, step))
-          p = { x: opts.from.x + (dir.x / L) * nl, y: opts.from.y + (dir.y / L) * nl }
-        }
-      } else if (step > 0) p = { x: snapTo(p.x, step), y: snapTo(p.y, step) }
-      // linhas de alinhamento com pontas existentes
-      for (const w of Object.values(d.walls)) {
-        for (const q of [w.a, w.b]) {
-          if (Math.abs(p.x - q.x) < tol * 0.6) {
-            p.x = q.x
-            g.x = q.x
-          }
-          if (Math.abs(p.y - q.y) < tol * 0.6) {
-            p.y = q.y
-            g.y = q.y
-          }
-        }
-      }
-      return { p: { x: round(p.x), y: round(p.y) }, guides: g, endpoint: false }
+    (raw: Vec2, opts: { from?: Vec2 | null; shift?: boolean; alt?: boolean; ctrl?: boolean; noEnd?: boolean; mode?: 'free' | 'h' | 'v' | 'diag' } = {}): { p: Vec2; guides: Guides; endpoint: boolean; kind: SnapKind } => {
+      const r = snapPlan(useStore.getState().doc, raw, { from: opts.from, shift: opts.shift, alt: opts.alt, precise: opts.ctrl, noEnd: opts.noEnd, mode: opts.mode, tol: 12 / view.current.s })
+      snapKind.current = r.kind
+      return r
     },
     [],
   )
@@ -168,6 +131,13 @@ export function PlanEditor() {
   const hitTest = useCallback((p: Vec2, preferSelected = false): Hit => {
     const d = useStore.getState().doc
     const tol = 7 / view.current.s
+    // cotas manuais
+    for (const dm of Object.values(d.dims ?? {})) {
+      const n = dimNormal(dm.a, dm.b)
+      const a = { x: dm.a.x + n.x * dm.offset, y: dm.a.y + n.y * dm.offset }
+      const b = { x: dm.b.x + n.x * dm.offset, y: dm.b.y + n.y * dm.offset }
+      if (closestOnSegment(p, a, b).dist < tol) return { kind: 'dim', id: dm.id }
+    }
     // aberturas
     for (const o of Object.values(d.openings)) {
       const w = d.walls[o.wallId]
@@ -189,7 +159,7 @@ export function PlanEditor() {
     }
     if (bestW) return { kind: 'wall', id: bestW.id }
     for (const r of Object.values(d.rooms)) {
-      if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.d) return { kind: 'room', id: r.id }
+      if (pointInPoly(p, roomPoly(r))) return { kind: 'room', id: r.id }
     }
     void preferSelected
     return null
@@ -250,23 +220,36 @@ export function PlanEditor() {
       ctx.stroke()
     }
 
-    // ambientes
+    // ambientes (polígonos reais)
     for (const r of Object.values(D.rooms)) {
-      const a = toScreen({ x: r.x, y: r.y })
-      const ww = r.w * v.s
-      const hh = r.d * v.s
+      const poly = roomPoly(r).map(toScreen)
+      const path = () => {
+        ctx.beginPath()
+        poly.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
+        ctx.closePath()
+      }
+      path()
       ctx.fillStyle = hexA(swatchColor(r.floor.id, r.floor.color), 0.35)
-      ctx.fillRect(a.x, a.y, ww, hh)
+      ctx.fill()
+      path()
       ctx.fillStyle = hexA(ROOM_TYPES[r.type].color, 0.1)
-      ctx.fillRect(a.x, a.y, ww, hh)
+      ctx.fill()
+      if (hover.current?.id === r.id && !sel.has(r.id)) {
+        path()
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+        ctx.lineWidth = 1.5
+        ctx.stroke()
+      }
       if (sel.has(r.id)) {
+        path()
         ctx.strokeStyle = ACCENT
         ctx.lineWidth = 2
         ctx.setLineDash([6, 4])
-        ctx.strokeRect(a.x, a.y, ww, hh)
+        ctx.stroke()
         ctx.setLineDash([])
         ctx.fillStyle = ACCENT
-        ctx.fillRect(a.x + ww - 6, a.y + hh - 6, 12, 12)
+        if (r.poly) for (const p of poly) ctx.fillRect(p.x - 4, p.y - 4, 8, 8)
+        else ctx.fillRect(poly[2].x - 6, poly[2].y - 6, 12, 12)
       }
     }
 
@@ -328,19 +311,25 @@ export function PlanEditor() {
     }
     // rótulos de ambientes
     for (const r of Object.values(D.rooms)) {
-      const c = toScreen({ x: r.x + r.w / 2, y: r.y + r.d / 2 })
-      if (r.w * v.s < 60 || r.d * v.s < 40) continue
+      const rp = roomPoly(r)
+      const bb = polyBBox(rp)
+      if (bb.w * v.s < 60 || bb.d * v.s < 40) continue
+      const cen = r.poly ? polyCentroid(rp) : { x: r.x + r.w / 2, y: r.y + r.d / 2 }
+      const c = toScreen(cen)
+      const big = bb.d * v.s > 120
+      const off = big ? 28 : 0
       ctx.textAlign = 'center'
       ctx.fillStyle = 'rgba(255,255,255,0.95)'
       ctx.font = '600 13px Inter, sans-serif'
       ctx.shadowColor = 'rgba(0,0,0,0.8)'
       ctx.shadowBlur = 4
-      ctx.fillText(r.name, c.x, c.y - 14 - (r.d * v.s > 120 ? 28 : 0))
+      ctx.fillText(r.name, c.x, c.y - 14 - off)
       ctx.font = '11px Inter, sans-serif'
       ctx.fillStyle = TEAL
-      ctx.fillText(`${fmtM(r.w)} × ${fmtM(r.d)}`, c.x, c.y + 2 - (r.d * v.s > 120 ? 28 : 0))
+      const area = r.poly ? polyArea(rp) : r.w * r.d
+      ctx.fillText(r.poly ? `${fmtLen(bb.w)} × ${fmtLen(bb.d)} (caixa)` : `${fmtLen(r.w)} × ${fmtLen(r.d)}`, c.x, c.y + 2 - off)
       ctx.fillStyle = 'rgba(255,255,255,0.75)'
-      ctx.fillText(fmtArea(r.w * r.d), c.x, c.y + 16 - (r.d * v.s > 120 ? 28 : 0))
+      ctx.fillText(`${fmtAreaU(area)}  ·  perím. ${fmtLen(r.poly ? polyPerimeter(rp) : 2 * (r.w + r.d))}`, c.x, c.y + 16 - off)
       ctx.shadowBlur = 0
     }
 
@@ -353,7 +342,29 @@ export function PlanEditor() {
         if (L * v.s < 44) continue
         drawDimLabel(ctx, toScreen, wl, L, v)
       }
+      // cota total da construção (linhas de extensão + marcadores)
+      const wl = Object.values(D.walls)
+      if (wl.length) {
+        const bb = bounds(wl.flatMap((q) => [q.a, q.b]))
+        const mx = Math.max(...wl.map((q) => q.thickness)) / 2
+        const o = 0.9
+        if (bb.maxX - bb.minX > 0.3) drawDimLine(ctx, { x: bb.minX - mx, y: bb.maxY + mx }, { x: bb.maxX + mx, y: bb.maxY + mx }, { x: 0, y: 1 }, o, v, undefined, '#9fb0c8')
+        if (bb.maxY - bb.minY > 0.3) drawDimLine(ctx, { x: bb.maxX + mx, y: bb.minY - mx }, { x: bb.maxX + mx, y: bb.maxY + mx }, { x: 1, y: 0 }, o, v, undefined, '#9fb0c8')
+      }
     }
+    // parede selecionada: linha de cota completa
+    for (const id of S.selection) {
+      const wl = D.walls[id]
+      if (!wl) continue
+      const n = wallNormalA(wl)
+      drawDimLine(ctx, wl.a, wl.b, { x: -n.x, y: -n.y }, wl.thickness / 2 + 0.35, v, undefined, ACCENT)
+    }
+    // cotas manuais (ferramenta Medir)
+    for (const dm of Object.values(D.dims ?? {})) {
+      const n = dimNormal(dm.a, dm.b)
+      drawDimLine(ctx, dm.a, dm.b, n, dm.offset, v, undefined, sel.has(dm.id) ? ACCENT : hover.current?.id === dm.id ? '#fff' : TEAL)
+    }
+    if (areaDone.current && areaDone.current.length >= 3) drawAreaPoly(ctx, areaDone.current, v, true)
 
     // ---- ferramentas: pré-visualização ----
     const T = S.tool
@@ -388,7 +399,8 @@ export function PlanEditor() {
     }
     if ((T === 'door' || T === 'window') && hover.current === null) {
       const stId = T === 'door' ? S.doorStyle : S.windowStyle
-      const stl = OPENING_STYLE_BY_ID[stId]
+      const stl0 = OPENING_STYLE_BY_ID[stId]
+      const stl = stl0 ? { ...stl0, width: openingDefaults(stId, D.settings).width } : stl0
       let best: { w: Wall; along: number; dd: number } | null = null
       for (const wl of Object.values(D.walls)) {
         const c = closestOnSegment(m, wl.a, wl.b)
@@ -409,7 +421,54 @@ export function PlanEditor() {
         ctx.stroke()
         ctx.globalAlpha = 1
         const mid = toScreen(c0)
-        label(ctx, `${Math.round(stl.width * 100)} cm`, mid.x, mid.y - 18)
+        label(ctx, fmtLen(stl.width), mid.x, mid.y - 18)
+      }
+    }
+    if (T === 'polyroom') {
+      const pts = polyPts.current
+      const col = ROOM_TYPES[S.roomType].color
+      const all = pts.length ? [...pts, typedPoint(pts[pts.length - 1], m, typed.current) ?? m] : []
+      if (all.length) {
+        const sp = all.map(toScreen)
+        ctx.beginPath()
+        sp.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
+        if (all.length >= 3) ctx.closePath()
+        ctx.fillStyle = hexA(col, 0.2)
+        if (all.length >= 3) ctx.fill()
+        ctx.strokeStyle = col
+        ctx.lineWidth = 2
+        ctx.stroke()
+        for (let i = 0; i < all.length - 1; i++) {
+          const mid = { x: (sp[i].x + sp[i + 1].x) / 2, y: (sp[i].y + sp[i + 1].y) / 2 }
+          label(ctx, fmtLen(dist(all[i], all[i + 1])), mid.x, mid.y - 12)
+        }
+        for (const p of sp.slice(0, -1)) {
+          ctx.fillStyle = col
+          ctx.fillRect(p.x - 4, p.y - 4, 8, 8)
+        }
+        if (all.length >= 4) label(ctx, `${fmtAreaU(polyArea(all))}  ·  perím. ${fmtLen(polyPerimeter(all))}`, sp[sp.length - 1].x, sp[sp.length - 1].y + 24)
+      } else {
+        const s2 = toScreen(m)
+        ctx.strokeStyle = col
+        ctx.beginPath()
+        ctx.arc(s2.x, s2.y, 5, 0, 7)
+        ctx.stroke()
+      }
+    }
+    if (T === 'measure') {
+      if (S.measureMode === 'distance') {
+        if (measureA.current) {
+          const a = measureA.current
+          const b = typedPoint(a, m, typed.current) ?? m
+          const n = dimNormal(a, b)
+          drawDimLine(ctx, a, b, n, 0.4, v, undefined, ACCENT)
+          const dx = Math.abs(b.x - a.x)
+          const dy = Math.abs(b.y - a.y)
+          const sb = toScreen(b)
+          label(ctx, `Δx ${fmtLen(dx)}  ·  Δy ${fmtLen(dy)}`, sb.x, sb.y + 24)
+        }
+      } else if (polyPts.current.length) {
+        drawAreaPoly(ctx, [...polyPts.current, m], v, false)
       }
     }
     if (T === 'place' && S.placeId) {
@@ -475,8 +534,33 @@ export function PlanEditor() {
       ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
       ctx.setLineDash([])
     }
+    // indicador de snap
+    if (['wall', 'room', 'polyroom', 'measure'].includes(T) && snapKind.current !== 'free') {
+      const q = toScreen(m)
+      ctx.lineWidth = 2
+      ctx.strokeStyle = snapKind.current === 'endpoint' ? '#ff7a59' : snapKind.current === 'mid' ? '#7ad0ff' : snapKind.current === 'body' ? '#c59bff' : TEAL
+      ctx.beginPath()
+      if (snapKind.current === 'endpoint') ctx.strokeRect(q.x - 6, q.y - 6, 12, 12)
+      else if (snapKind.current === 'mid') {
+        ctx.moveTo(q.x, q.y - 7)
+        ctx.lineTo(q.x + 7, q.y + 6)
+        ctx.lineTo(q.x - 7, q.y + 6)
+        ctx.closePath()
+        ctx.stroke()
+      } else if (snapKind.current === 'body') {
+        ctx.moveTo(q.x - 6, q.y - 6)
+        ctx.lineTo(q.x + 6, q.y + 6)
+        ctx.moveTo(q.x + 6, q.y - 6)
+        ctx.lineTo(q.x - 6, q.y + 6)
+        ctx.stroke()
+      } else {
+        ctx.arc(q.x, q.y, 3.5, 0, 7)
+        ctx.stroke()
+      }
+    }
     // barra de escala
     drawScaleBar(ctx, v, h)
+    if (D.settings.showRulers) drawRulers(ctx, v, w, h, mouse.current)
   })
 
   // ------------------------------------------------ eventos
@@ -488,6 +572,39 @@ export function PlanEditor() {
     guides.current = {}
     useStore.getState().set({ hint: '' })
     redraw()
+  }
+
+  const closePolyRoom = () => {
+    const S = useStore.getState()
+    const pts = polyPts.current
+    if (pts.length < 3) {
+      S.toast('Defina pelo menos 3 vértices.', 'error')
+      return
+    }
+    const id = createPolygonRoom(pts, S.roomType, S.wallKind === 'external' ? 'external' : 'internal')
+    polyPts.current = []
+    typed.current = ''
+    S.set({ hint: '' })
+    if (id) S.set({ tool: 'select', selection: [id] })
+    redraw()
+  }
+  const closeMeasureArea = () => {
+    const S = useStore.getState()
+    const pts = polyPts.current
+    if (pts.length < 3) {
+      S.toast('Defina pelo menos 3 pontos.', 'error')
+      return
+    }
+    areaDone.current = [...pts]
+    polyPts.current = []
+    S.toast(`Área: ${fmtAreaU(polyArea(pts))} · Perímetro: ${fmtLen(polyPerimeter(pts))}`, 'info')
+    S.set({ hint: '' })
+    redraw()
+  }
+  const resetTools = () => {
+    polyPts.current = []
+    measureA.current = null
+    typed.current = ''
   }
 
   const commitWall = (a: Vec2, b: Vec2) => {
@@ -519,8 +636,44 @@ export function PlanEditor() {
     const alt = e.altKey
     const T = S.tool
 
+    if (T === 'polyroom') {
+      const sp = snapPoint(raw, { from: polyPts.current.length ? polyPts.current[polyPts.current.length - 1] : null, shift: e.shiftKey, alt, ctrl: e.ctrlKey })
+      const pts = polyPts.current
+      const p = typedPoint(pts[pts.length - 1] ?? sp.p, sp.p, typed.current) ?? sp.p
+      typed.current = ''
+      if (pts.length >= 3 && dist(p, pts[0]) < 12 / view.current.s) closePolyRoom()
+      else if (!pts.length || dist(p, pts[pts.length - 1]) > 0.02) {
+        pts.push(p)
+        S.set({ hint: 'Clique para os próximos vértices. Clique no 1º ponto, duplo clique ou Enter fecha o ambiente. Backspace remove o último vértice. Esc cancela.' })
+      }
+      redraw()
+      return
+    }
+    if (T === 'measure') {
+      const sp = snapPoint(raw, { alt, ctrl: e.ctrlKey })
+      if (S.measureMode === 'distance') {
+        if (!measureA.current) {
+          measureA.current = sp.p
+          S.set({ hint: 'Clique no segundo ponto (ou digite a distância e Enter). A cota fica salva no projeto.' })
+        } else {
+          const b = typedPoint(measureA.current, sp.p, typed.current) ?? sp.p
+          typed.current = ''
+          if (addDim(measureA.current, b)) S.toast(`Distância: ${fmtLen(dist(measureA.current, b))}`, 'info')
+          measureA.current = null
+          S.set({ hint: '' })
+        }
+      } else {
+        areaDone.current = null
+        const pts = polyPts.current
+        if (pts.length >= 3 && dist(sp.p, pts[0]) < 12 / view.current.s) closeMeasureArea()
+        else if (!pts.length || dist(sp.p, pts[pts.length - 1]) > 0.02) pts.push(sp.p)
+        S.set({ hint: 'Clique nos vértices da área; clique no 1º ponto, duplo clique ou Enter para calcular área e perímetro.' })
+      }
+      redraw()
+      return
+    }
     if (T === 'wall') {
-      const sp = snapPoint(raw, { from: chain.current, shift: e.shiftKey, alt })
+      const sp = snapPoint(raw, { from: chain.current, shift: e.shiftKey, alt, ctrl: e.ctrlKey, mode: S.wallMode })
       if (!chain.current) {
         chain.current = sp.p
         downInfo.current = { p: sp.p, sx, sy, moved: false }
@@ -544,7 +697,7 @@ export function PlanEditor() {
       return
     }
     if (T === 'room') {
-      const sp = snapPoint(raw, { alt, noEnd: true })
+      const sp = snapPoint(raw, { alt, ctrl: e.ctrlKey, noEnd: true })
       roomDrag.current = { a: sp.p, b: sp.p }
       S.set({ hint: 'Arraste para definir a área livre do ambiente (de parede a parede). Solte para criar.' })
       redraw()
@@ -597,7 +750,7 @@ export function PlanEditor() {
     // alça de redimensionar ambiente
     for (const id of S.selection) {
       const rm = S.doc.rooms[id]
-      if (!rm) continue
+      if (!rm || rm.poly) continue
       if (dist(raw, { x: rm.x + rm.w, y: rm.y + rm.d }) < 10 / view.current.s) {
         dragMode.current = { type: 'roomResize', ids: [id], base: S.doc, start: raw, moved: false }
         S.set({ dragging: true })
@@ -639,14 +792,22 @@ export function PlanEditor() {
     const T = S.tool
     const alt = e.altKey
     if (T === 'wall') {
-      const sp = snapPoint(raw, { from: chain.current, shift: e.shiftKey, alt })
+      const sp = snapPoint(raw, { from: chain.current, shift: e.shiftKey, alt, ctrl: e.ctrlKey, mode: S.wallMode })
+      mouse.current = sp.p
+      guides.current = sp.guides
+      redraw()
+      return
+    }
+    if (T === 'polyroom' || T === 'measure') {
+      const from = T === 'polyroom' ? polyPts.current[polyPts.current.length - 1] ?? null : S.measureMode === 'distance' ? measureA.current : polyPts.current[polyPts.current.length - 1] ?? null
+      const sp = snapPoint(raw, { from: T === 'polyroom' ? from : null, shift: e.shiftKey, alt, ctrl: e.ctrlKey })
       mouse.current = sp.p
       guides.current = sp.guides
       redraw()
       return
     }
     if (T === 'room') {
-      const sp = snapPoint(raw, { alt, noEnd: true })
+      const sp = snapPoint(raw, { alt, ctrl: e.ctrlKey, noEnd: true })
       mouse.current = sp.p
       if (roomDrag.current) roomDrag.current.b = sp.p
       redraw()
@@ -661,7 +822,7 @@ export function PlanEditor() {
         S.checkpoint()
       }
       if (dm.type === 'endpoint' && dm.wallId && dm.end) {
-        const sp = snapPoint(raw, { from: dm.base.walls[dm.wallId][dm.end === 'a' ? 'b' : 'a'], shift: e.shiftKey, alt })
+        const sp = snapPoint(raw, { from: dm.base.walls[dm.wallId][dm.end === 'a' ? 'b' : 'a'], shift: e.shiftKey, alt, ctrl: e.ctrlKey })
         moveWallEndpoint(dm.wallId, dm.end, sp.p, { transient: true })
         guides.current = sp.guides
       } else if (dm.type === 'opening') {
@@ -701,6 +862,7 @@ export function PlanEditor() {
       return
     }
     // hover
+    snapKind.current = 'free'
     if (T === 'select' || T === 'erase' || T === 'paint') {
       const h = hitTest(raw)
       const changed = h?.id !== hover.current?.id
@@ -821,8 +983,11 @@ export function PlanEditor() {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       const S = useStore.getState()
       if (e.code === 'Space') spaceDown.current = true
-      if (S.tool === 'wall' && chain.current) {
-        if (/^[0-9.,]$/.test(e.key) || (e.key === 'm' && typed.current) || (e.key === 'c' && typed.current)) {
+      const anchor: Vec2 | null = S.tool === 'wall' ? chain.current : S.tool === 'polyroom' ? polyPts.current[polyPts.current.length - 1] ?? null : S.tool === 'measure' && S.measureMode === 'distance' ? measureA.current : null
+      const multi = (S.tool === 'polyroom' || (S.tool === 'measure' && S.measureMode === 'area')) && polyPts.current.length > 0
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (anchor || multi) {
+        if (anchor && (/^[0-9.,]$/.test(e.key) || (e.key === 'm' && typed.current) || (e.key === 'c' && typed.current))) {
           typed.current += e.key
           e.preventDefault()
           redraw()
@@ -830,19 +995,40 @@ export function PlanEditor() {
           typed.current = typed.current.slice(0, -1)
           e.preventDefault()
           redraw()
-        } else if (e.key === 'Enter') {
-          const a = chain.current
-          const b = typedPoint(a, mouse.current, typed.current)
-          if (b) {
-            if (commitWall(a, b)) {
-              chain.current = b
-              typed.current = ''
-            }
-          } else if (typed.current) S.toast('Medida inválida. Use por exemplo 400 (cm) ou 4,5 m.', 'error')
+        } else if (e.key === 'Backspace' && multi) {
+          polyPts.current.pop()
           e.preventDefault()
           redraw()
+        } else if (e.key === 'Enter') {
+          e.preventDefault()
+          if (S.tool === 'wall' && anchor) {
+            const b = typedPoint(anchor, mouse.current, typed.current)
+            if (b) {
+              if (commitWall(anchor, b)) {
+                chain.current = b
+                typed.current = ''
+              }
+            } else if (typed.current) S.toast('Medida inválida. Use por exemplo 450 (cm) ou 4,5 m.', 'error')
+          } else if (S.tool === 'polyroom') {
+            const b = anchor ? typedPoint(anchor, mouse.current, typed.current) : null
+            if (b) {
+              polyPts.current.push(b)
+              typed.current = ''
+            } else closePolyRoom()
+          } else if (S.tool === 'measure' && S.measureMode === 'distance' && anchor) {
+            const b = typedPoint(anchor, mouse.current, typed.current) ?? mouse.current
+            if (addDim(anchor, b)) S.toast(`Distância: ${fmtLen(dist(anchor, b))}`, 'info')
+            measureA.current = null
+            typed.current = ''
+          } else if (S.tool === 'measure') closeMeasureArea()
+          redraw()
         } else if (e.key === 'Escape') {
-          finishChain()
+          if (S.tool === 'wall') finishChain()
+          else {
+            resetTools()
+            S.set({ hint: '' })
+            redraw()
+          }
         }
       } else if (e.key === 'Escape') {
         roomDrag.current = null
@@ -869,10 +1055,13 @@ export function PlanEditor() {
       chain.current = null
       typed.current = ''
     }
+    resetTools()
+    areaDone.current = null
+    snapKind.current = 'free'
     guides.current = {}
     roomDrag.current = null
     redraw()
-  }, [tool, wallKind, redraw])
+  }, [tool, wallKind, wallMode, measureMode, redraw])
 
   const typedPreview = chain.current && typed.current ? typed.current : ''
   const _unused = [selection, doc, norm, wallNormalA, parseLength]
@@ -897,16 +1086,20 @@ export function PlanEditor() {
           placeItem(id, p.x, p.y)
         }}
         onDoubleClick={() => {
-          if (useStore.getState().tool === 'wall') finishChain()
+          const t = useStore.getState().tool
+          if (t === 'wall') finishChain()
+          else if (t === 'polyroom') closePolyRoom()
+          else if (t === 'measure' && useStore.getState().measureMode === 'area') closeMeasureArea()
         }}
         style={{ cursor: tool === 'select' ? 'default' : 'crosshair' }}
       />
-      <div className="pointer-events-none absolute left-3 top-3 rounded-md bg-black/40 px-2 py-1 text-[11px] uppercase tracking-wider text-white/60">Planta baixa · medidas em metros</div>
+      <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-md bg-black/40 px-2 py-1 text-[11px] uppercase tracking-wider text-white/60">Planta · {unitLabel() === 'cm' ? 'centímetros' : 'metros'} · X {fmtLen(mouse.current.x)}  Y {fmtLen(mouse.current.y)}</div>
       {typedPreview && (
         <div className="pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 rounded-lg border border-amber-400/60 bg-[#10141b]/95 px-4 py-2 font-mono text-lg text-amber-300 shadow-xl">
           {typedPreview} <span className="text-xs text-white/50">Enter para confirmar</span>
         </div>
       )}
+      <PlanToolbar />
       <div className="absolute bottom-3 right-3 flex flex-col gap-1.5">
         <button className="btn-icon" title="Aproximar" onClick={() => zoomBy(1.25)}>
           <ZoomIn size={16} />
@@ -1105,5 +1298,222 @@ function drawScaleBar(ctx: CanvasRenderingContext2D, v: View, h: number) {
   ctx.fillStyle = '#d7dbe4'
   ctx.font = '11px Inter, sans-serif'
   ctx.textAlign = 'left'
-  ctx.fillText(m >= 1 ? `${m} m` : `${Math.round(m * 100)} cm`, x, y - 9)
+  ctx.fillText(unitLabel() === 'cm' ? `${Math.round(m * 100)} cm` : m >= 1 ? `${m} m` : `${Math.round(m * 100)} cm`, x, y - 9)
+}
+
+// ------------------------------------------------------------------ barra de ferramentas flutuante
+function PlanToolbar() {
+  const tool = useStore((s) => s.tool)
+  const wallMode = useStore((s) => s.wallMode)
+  const wallKind = useStore((s) => s.wallKind)
+  const measureMode = useStore((s) => s.measureMode)
+  const settings = useStore((s) => s.doc.settings)
+  const showDims = useStore((s) => s.showDims)
+  const showGrid = useStore((s) => s.showGrid)
+  const set = useStore((s) => s.set)
+  const setSettings = (p: Partial<typeof settings>) => useStore.getState().mutate((d) => ({ ...d, settings: { ...d.settings, ...p } }))
+  type B = { id: string; title: string; icon: React.ReactNode; active: boolean; on: () => void }
+  const wall = (mode: 'free' | 'h' | 'v' | 'diag', kind: 'external' | 'internal' | 'partition' = wallKind) => () => set({ tool: 'wall', wallMode: mode, wallKind: kind, hint: '' })
+  const groups: B[][] = [
+    [
+      { id: 'select', title: 'Selecionar (V)', icon: <MousePointer2 size={16} />, active: tool === 'select', on: () => set({ tool: 'select', hint: '' }) },
+      { id: 'erase', title: 'Apagar (E)', icon: <Eraser size={16} />, active: tool === 'erase', on: () => set({ tool: 'erase', hint: '' }) },
+    ],
+    [
+      { id: 'wall', title: 'Parede livre (W)', icon: <Minus size={16} />, active: tool === 'wall' && wallMode === 'free' && wallKind !== 'partition', on: wall('free', wallKind === 'partition' ? 'internal' : wallKind) },
+      { id: 'wallh', title: 'Parede horizontal (H)', icon: <MoveHorizontal size={16} />, active: tool === 'wall' && wallMode === 'h', on: wall('h') },
+      { id: 'wallv', title: 'Parede vertical (U)', icon: <MoveVertical size={16} />, active: tool === 'wall' && wallMode === 'v', on: wall('v') },
+      { id: 'walld', title: 'Parede diagonal 45° (L)', icon: <Slash size={16} />, active: tool === 'wall' && wallMode === 'diag', on: wall('diag') },
+      { id: 'part', title: 'Divisória (P)', icon: <SquareDashed size={16} />, active: tool === 'wall' && wallKind === 'partition', on: wall('free', 'partition') },
+    ],
+    [
+      { id: 'room', title: 'Ambiente retangular (R)', icon: <Square size={16} />, active: tool === 'room', on: () => set({ tool: 'room', hint: '' }) },
+      { id: 'poly', title: 'Ambiente de forma livre (A)', icon: <Pentagon size={16} />, active: tool === 'polyroom', on: () => set({ tool: 'polyroom', hint: '' }) },
+      { id: 'detect', title: 'Detectar ambientes fechados pelas paredes', icon: <ScanSearch size={16} />, active: false, on: () => detectRooms() },
+    ],
+    [
+      { id: 'door', title: 'Porta (D)', icon: <DoorOpen size={16} />, active: tool === 'door', on: () => set({ tool: 'door', hint: '' }) },
+      { id: 'win', title: 'Janela (J)', icon: <span className="text-[11px] font-bold">▭</span>, active: tool === 'window', on: () => set({ tool: 'window', hint: '' }) },
+      { id: 'measure', title: 'Medir (M) — distância; clique de novo para alternar para área', icon: <Ruler size={16} />, active: tool === 'measure', on: () => (tool === 'measure' ? set({ measureMode: measureMode === 'distance' ? 'area' : 'distance', hint: '' }) : set({ tool: 'measure', hint: '' })) },
+    ],
+    [
+      { id: 'snap', title: 'Snap à grade (S)', icon: <Magnet size={16} />, active: settings.snap, on: () => setSettings({ snap: !settings.snap }) },
+      { id: 'snapgeo', title: 'Snap geométrico: pontas, pontos médios, alinhamentos', icon: <span className="text-[10px] font-bold">◇</span>, active: settings.snapGeo, on: () => setSettings({ snapGeo: !settings.snapGeo, snapObjects: !settings.snapGeo }) },
+      { id: 'grid', title: 'Grade (G)', icon: <Grid3x3 size={16} />, active: showGrid, on: () => set({ showGrid: !showGrid }) },
+      { id: 'dims', title: 'Cotas', icon: <span className="text-[10px] font-bold">↔</span>, active: showDims, on: () => set({ showDims: !showDims }) },
+      { id: 'ruler', title: 'Réguas', icon: <span className="text-[10px] font-bold">┗</span>, active: settings.showRulers, on: () => setSettings({ showRulers: !settings.showRulers }) },
+    ],
+  ]
+  const sub =
+    tool === 'wall'
+      ? `Parede ${{ free: 'livre', h: 'horizontal', v: 'vertical', diag: 'diagonal 45°' }[wallMode]}${wallKind === 'partition' ? ' (divisória)' : ''}`
+      : tool === 'measure'
+        ? measureMode === 'distance'
+          ? 'Medir distância (clique 2 pontos)'
+          : 'Medir área e perímetro'
+        : ''
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-7 flex -translate-x-1/2 flex-col items-center gap-1">
+      <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-white/10 bg-[#10141b]/92 p-1 shadow-xl backdrop-blur" data-testid="plan-toolbar">
+        {groups.map((g, gi) => (
+          <div key={gi} className={`flex items-center gap-0.5 ${gi ? 'border-l border-white/10 pl-1' : ''}`}>
+            {g.map((b) => (
+              <button key={b.id} data-testid={`pt-${b.id}`} title={b.title} onClick={b.on} className={`flex h-8 w-8 items-center justify-center rounded-lg transition ${b.active ? 'bg-amber-400/90 text-black' : 'text-white/75 hover:bg-white/10'}`}>
+                {b.icon}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      {sub && <div className="rounded-md bg-black/50 px-2 py-0.5 text-[11px] text-amber-300">{sub}</div>}
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ cotas, réguas e medições
+const dimNormal = (a: Vec2, b: Vec2): Vec2 => {
+  const d = norm(sub(b, a))
+  return { x: -d.y, y: d.x }
+}
+
+/** Linha de cota: linhas de extensão, linha principal, marcadores oblíquos e valor com unidade. */
+function drawDimLine(ctx: CanvasRenderingContext2D, a: Vec2, b: Vec2, n: Vec2, off: number, v: View, text: string | undefined, col: string) {
+  const ts = (p: Vec2) => ({ x: p.x * v.s + v.ox, y: p.y * v.s + v.oy })
+  const A = ts(a)
+  const B = ts(b)
+  const A2 = ts({ x: a.x + n.x * off, y: a.y + n.y * off })
+  const B2 = ts({ x: b.x + n.x * off, y: b.y + n.y * off })
+  const over = 0.08 * v.s
+  const gap = 0.05 * v.s
+  const ext = (P: { x: number; y: number }, P2: { x: number; y: number }) => {
+    const dx = P2.x - P.x
+    const dy = P2.y - P.y
+    const L = Math.hypot(dx, dy) || 1
+    ctx.moveTo(P.x + (dx / L) * gap, P.y + (dy / L) * gap)
+    ctx.lineTo(P2.x + (dx / L) * over, P2.y + (dy / L) * over)
+  }
+  ctx.save()
+  ctx.strokeStyle = col
+  ctx.fillStyle = col
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ext(A, A2)
+  ext(B, B2)
+  ctx.moveTo(A2.x, A2.y)
+  ctx.lineTo(B2.x, B2.y)
+  const ang = Math.atan2(B2.y - A2.y, B2.x - A2.x)
+  for (const P of [A2, B2]) {
+    const k = 5
+    ctx.moveTo(P.x - Math.cos(ang + Math.PI / 4) * k, P.y - Math.sin(ang + Math.PI / 4) * k)
+    ctx.lineTo(P.x + Math.cos(ang + Math.PI / 4) * k, P.y + Math.sin(ang + Math.PI / 4) * k)
+  }
+  ctx.stroke()
+  const mx = (A2.x + B2.x) / 2
+  const my = (A2.y + B2.y) / 2
+  let ta = ang
+  if (ta > Math.PI / 2 || ta < -Math.PI / 2) ta += Math.PI
+  ctx.translate(mx, my)
+  ctx.rotate(ta)
+  ctx.font = '600 11px Inter, sans-serif'
+  ctx.textAlign = 'center'
+  const t = text ?? fmtLen(dist(a, b))
+  const tw = ctx.measureText(t).width + 8
+  ctx.fillStyle = 'rgba(16,20,27,0.85)'
+  ctx.fillRect(-tw / 2, -8, tw, 15)
+  ctx.fillStyle = col
+  ctx.fillText(t, 0, 3)
+  ctx.restore()
+}
+
+function drawAreaPoly(ctx: CanvasRenderingContext2D, pts: Vec2[], v: View, done: boolean) {
+  if (!pts.length) return
+  const sp = pts.map((p) => ({ x: p.x * v.s + v.ox, y: p.y * v.s + v.oy }))
+  ctx.save()
+  ctx.beginPath()
+  sp.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
+  if (pts.length >= 3) ctx.closePath()
+  ctx.fillStyle = 'rgba(224,164,88,0.18)'
+  if (pts.length >= 3) ctx.fill()
+  ctx.strokeStyle = ACCENT
+  ctx.lineWidth = 2
+  ctx.setLineDash(done ? [] : [6, 4])
+  ctx.stroke()
+  ctx.setLineDash([])
+  for (const p of sp) ctx.fillRect(p.x - 3, p.y - 3, 6, 6)
+  ctx.restore()
+  for (let i = 0; i < pts.length - 1 + (done ? 1 : 0); i++) {
+    const a = sp[i]
+    const b = sp[(i + 1) % sp.length]
+    label(ctx, fmtLen(dist(pts[i], pts[(i + 1) % pts.length])), (a.x + b.x) / 2, (a.y + b.y) / 2 - 12)
+  }
+  if (pts.length >= 3) {
+    const c = polyCentroid(pts)
+    label(ctx, `Área ${fmtAreaU(polyArea(pts))} · Perím. ${fmtLen(polyPerimeter(pts))}`, c.x * v.s + v.ox, c.y * v.s + v.oy)
+  }
+}
+
+function drawRulers(ctx: CanvasRenderingContext2D, v: View, w: number, h: number, cursor: Vec2) {
+  const R = 20
+  const steps = [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50]
+  const major = steps.find((s) => s * v.s >= 60) ?? 50
+  const div = ({ 0.02: 2, 0.05: 5, 0.25: 5, 0.5: 5, 2: 4, 5: 5, 20: 4, 50: 5 } as Record<number, number>)[major] ?? 10
+  const minor = major / div
+  ctx.save()
+  ctx.fillStyle = 'rgba(16,20,27,0.96)'
+  ctx.fillRect(0, 0, w, R)
+  ctx.fillRect(0, 0, R, h)
+  ctx.strokeStyle = '#3b4560'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(0, R + 0.5)
+  ctx.lineTo(w, R + 0.5)
+  ctx.moveTo(R + 0.5, 0)
+  ctx.lineTo(R + 0.5, h)
+  ctx.stroke()
+  ctx.fillStyle = '#9aa6bd'
+  ctx.font = '9.5px Inter, sans-serif'
+  const decimals = unitLabel() === 'cm' ? (major < 0.01 ? 1 : 0) : major < 0.1 ? 2 : major < 1 ? 2 : 0
+  const lab = (m: number) => (toDisplay(m)).toFixed(decimals).replace('.', ',')
+  const x0 = Math.floor((-v.ox / v.s) / minor) * minor
+  const x1 = (w - v.ox) / v.s
+  ctx.beginPath()
+  ctx.textAlign = 'left'
+  for (let x = x0; x <= x1; x += minor) {
+    const sx = Math.round(x * v.s + v.ox) + 0.5
+    if (sx < R) continue
+    const isMajor = Math.abs(x / major - Math.round(x / major)) < 1e-6
+    ctx.moveTo(sx, R)
+    ctx.lineTo(sx, isMajor ? 4 : R - 5)
+    if (isMajor) ctx.fillText(lab(x), sx + 3, 11)
+  }
+  const y0 = Math.floor((-v.oy / v.s) / minor) * minor
+  const y1 = (h - v.oy) / v.s
+  for (let y = y0; y <= y1; y += minor) {
+    const sy = Math.round(y * v.s + v.oy) + 0.5
+    if (sy < R) continue
+    const isMajor = Math.abs(y / major - Math.round(y / major)) < 1e-6
+    ctx.moveTo(R, sy)
+    ctx.lineTo(isMajor ? 4 : R - 5, sy)
+    if (isMajor) {
+      ctx.save()
+      ctx.translate(11, sy - 3)
+      ctx.rotate(-Math.PI / 2)
+      ctx.fillText(lab(y), 0, 0)
+      ctx.restore()
+    }
+  }
+  ctx.strokeStyle = '#6b7792'
+  ctx.stroke()
+  // marcador do cursor
+  const cx = cursor.x * v.s + v.ox
+  const cy = cursor.y * v.s + v.oy
+  ctx.fillStyle = ACCENT
+  ctx.fillRect(cx - 0.5, 0, 1.5, R)
+  ctx.fillRect(0, cy - 0.5, R, 1.5)
+  ctx.fillStyle = '#10141b'
+  ctx.fillRect(0, 0, R, R)
+  ctx.fillStyle = '#9aa6bd'
+  ctx.textAlign = 'center'
+  ctx.fillText(unitLabel(), R / 2, 13)
+  ctx.restore()
 }

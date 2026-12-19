@@ -8,50 +8,78 @@ import { wallLength } from '../utils/geometry'
  * extrudado pela espessura. Grupos: 0 = face A (+z), 1 = face B (-z), 2 = topo/laterais/vãos.
  * As UVs ficam em metros, então as texturas têm escala real.
  */
-export function buildWallGeometry(wall: Wall, ext: { a: number; b: number }, openings: Opening[]): THREE.BufferGeometry {
+export function buildWallGeometry(wall: Wall, ext: { a: number; b: number }, openings: Opening[], cutH?: number | null): THREE.BufferGeometry {
   const L = wallLength(wall)
-  const H = wall.height
+  const H = cutH != null ? Math.min(wall.height, Math.max(0.05, cutH)) : wall.height
   const t = wall.thickness
   const u0 = -L / 2 - ext.a
   const u1 = L / 2 + ext.b
 
   const notches: Array<{ x0: number; x1: number; y1: number }> = []
   const holes: Array<{ x0: number; x1: number; y0: number; y1: number }> = []
+  const cutNotches: Array<{ x0: number; x1: number; y0: number }> = [] // janelas que o corte atravessa: viram recortes abertos no topo
   for (const o of openings) {
     const uc = o.offset - L / 2
     const x0 = uc - o.width / 2
     const x1 = uc + o.width / 2
     const y0 = o.type === 'door' ? 0 : Math.max(0, o.sill)
-    const y1 = Math.min(H - 0.03, y0 + o.height)
+    const full = cutH != null && y0 + o.height >= H
+    const y1 = full ? H : Math.min(H - 0.03, y0 + o.height)
+    if (cutH != null && y0 >= H - 0.01) continue // janela acima do corte: parede inteira
     if (y1 - y0 < 0.05) continue
-    if (y0 < 0.005) notches.push({ x0, x1, y1 })
+    if (y0 < 0.005) notches.push({ x0, x1, y1: full ? H + 0.001 : y1 })
+    else if (full) cutNotches.push({ x0, x1, y0 })
     else holes.push({ x0, x1, y0, y1 })
   }
   notches.sort((a, b) => a.x0 - b.x0)
+  cutNotches.sort((a, b) => b.x0 - a.x0)
 
-  const shape = new THREE.Shape()
-  shape.moveTo(u0, 0)
-  for (const n of notches) {
-    shape.lineTo(n.x0, 0)
-    shape.lineTo(n.x0, n.y1)
-    shape.lineTo(n.x1, n.y1)
-    shape.lineTo(n.x1, 0)
+  // Portas que chegam ao topo do corte dividem a parede em trechos independentes.
+  const gaps = notches.filter((n) => n.y1 > H).map((n) => [n.x0, n.x1] as const)
+  const low = notches.filter((n) => n.y1 <= H)
+  const ranges: Array<[number, number]> = []
+  let cur = u0
+  for (const [g0, g1] of gaps) {
+    if (g0 > cur + 0.001) ranges.push([cur, g0])
+    cur = Math.max(cur, g1)
   }
-  shape.lineTo(u1, 0)
-  shape.lineTo(u1, H)
-  shape.lineTo(u0, H)
-  shape.closePath()
-  for (const h of holes) {
-    const p = new THREE.Path()
-    p.moveTo(h.x0, h.y0)
-    p.lineTo(h.x0, h.y1)
-    p.lineTo(h.x1, h.y1)
-    p.lineTo(h.x1, h.y0)
-    p.closePath()
-    shape.holes.push(p)
-  }
+  if (u1 > cur + 0.001) ranges.push([cur, u1])
 
-  const g = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, steps: 1 })
+  const shapes = ranges.map(([r0, r1]) => {
+    const shape = new THREE.Shape()
+    shape.moveTo(r0, 0)
+    for (const n of low) {
+      if (n.x0 < r0 - 1e-6 || n.x1 > r1 + 1e-6) continue
+      shape.lineTo(n.x0, 0)
+      shape.lineTo(n.x0, n.y1)
+      shape.lineTo(n.x1, n.y1)
+      shape.lineTo(n.x1, 0)
+    }
+    shape.lineTo(r1, 0)
+    shape.lineTo(r1, H)
+    for (const c of cutNotches) {
+      if (c.x0 < r0 - 1e-6 || c.x1 > r1 + 1e-6) continue
+      shape.lineTo(c.x1, H)
+      shape.lineTo(c.x1, c.y0)
+      shape.lineTo(c.x0, c.y0)
+      shape.lineTo(c.x0, H)
+    }
+    shape.lineTo(r0, H)
+    shape.closePath()
+    for (const h of holes) {
+      if (h.x0 < r0 - 1e-6 || h.x1 > r1 + 1e-6) continue
+      const p = new THREE.Path()
+      p.moveTo(h.x0, h.y0)
+      p.lineTo(h.x0, h.y1)
+      p.lineTo(h.x1, h.y1)
+      p.lineTo(h.x1, h.y0)
+      p.closePath()
+      shape.holes.push(p)
+    }
+    return shape
+  })
+
+  const g = new THREE.ExtrudeGeometry(shapes, { depth: t, bevelEnabled: false, steps: 1 })
   g.translate(0, 0, -t / 2)
   return splitCaps(g, t / 2)
 }

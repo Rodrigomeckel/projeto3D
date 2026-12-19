@@ -1,3 +1,4 @@
+import { withConnections } from '../utils/connections'
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { ProjectDoc } from '../types'
 import { uid } from '../utils/id'
@@ -61,7 +62,7 @@ export async function saveProject(doc: ProjectDoc, thumb?: string | null): Promi
   const now = Date.now()
   const d = await db()
   const prev = await d.get('projects', doc.id)
-  const saved: ProjectDoc = { ...doc, updatedAt: now }
+  const saved: ProjectDoc = { ...withConnections(doc), updatedAt: now }
   await d.put('projects', {
     id: doc.id,
     name: doc.name,

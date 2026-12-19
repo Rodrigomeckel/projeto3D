@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { useStore } from './store/useStore'
 import { TopBar } from './components/TopBar'
@@ -10,6 +10,7 @@ import { useShortcuts } from './hooks/useShortcuts'
 import { useAutosave } from './hooks/useAutosave'
 import { bootstrap } from './projects/session'
 import { fmtArea, roomArea } from './utils/geometry'
+import { validateDoc } from './utils/validate'
 
 export function App() {
   const [ready, setReady] = useState(false)
@@ -84,6 +85,8 @@ function StatusBar() {
     erase: 'Apagar',
     place: 'Posicionar objeto',
     paint: 'Pincel de acabamento',
+    polyroom: 'Ambiente de forma livre',
+    measure: 'Medir',
   }
   return (
     <footer className="flex h-7 shrink-0 items-center gap-4 border-t border-[var(--line)] bg-[#11151d] px-3 text-[11.5px] text-[var(--muted)]">
@@ -92,6 +95,7 @@ function StatusBar() {
       <span>{Object.keys(doc.walls).length} paredes</span>
       <span>{Object.keys(doc.rooms).length} ambientes</span>
       <span>{Object.keys(doc.items).length} objetos</span>
+      <ValidationBadge />
       <span className="text-white/70">Área útil {fmtArea(total)}</span>
     </footer>
   )
@@ -108,5 +112,23 @@ function Toasts() {
         </div>
       ))}
     </div>
+  )
+}
+
+function ValidationBadge() {
+  const doc = useStore((s) => s.doc)
+  const issues = useMemo(() => validateDoc(doc), [doc])
+  const errors = issues.filter((i) => i.level === 'error').length
+  const warns = issues.filter((i) => i.level === 'warn').length
+  return (
+    <button
+      data-testid="validation-badge"
+      title="Validação geométrica da planta"
+      onClick={() => useStore.getState().set({ modal: 'validation' })}
+      className={`flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-white/10 ${errors ? 'text-red-300' : warns ? 'text-amber-300' : 'text-emerald-300'}`}
+    >
+      {errors ? <AlertTriangle size={12} /> : <CheckCircle2 size={12} />}
+      {errors} erro{errors === 1 ? '' : 's'} · {warns} alerta{warns === 1 ? '' : 's'}
+    </button>
   )
 }

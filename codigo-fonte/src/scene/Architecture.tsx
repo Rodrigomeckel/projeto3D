@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { useStore, isCeilingVisible } from '../store/useStore'
 import type { Opening, Room, Wall } from '../types'
 import { computeExtensions, DEG, roomFloorRect, wallAngle, openingsOfWall } from '../utils/geometry'
+import { offsetPoly, orient, roomFloorPoly } from '../utils/poly'
 import { buildBaseboardGeometry, buildWallGeometry } from '../walls/wallGeometry'
 import { getFixedMaterial, getThreeMaterial } from '../materials/textures'
 import { entityClick, floorClick } from './interaction'
@@ -15,8 +16,8 @@ function useDispose(g: THREE.BufferGeometry | null) {
 }
 
 // ----------------------------------------------------------------- parede
-const WallMesh = memo(function WallMesh({ wall, ext, openings, selected, baseboard, bbH, bbColor }: { wall: Wall; ext: { a: number; b: number }; openings: Opening[]; selected: boolean; baseboard: boolean; bbH: number; bbColor: string }) {
-  const geo = useMemo(() => buildWallGeometry(wall, ext, openings), [wall, ext.a, ext.b, openings]) // eslint-disable-line react-hooks/exhaustive-deps
+const WallMesh = memo(function WallMesh({ wall, ext, openings, selected, baseboard, bbH, bbColor, cutH }: { wall: Wall; ext: { a: number; b: number }; openings: Opening[]; selected: boolean; baseboard: boolean; bbH: number; bbColor: string; cutH: number | null }) {
+  const geo = useMemo(() => buildWallGeometry(wall, ext, openings, cutH), [wall, ext.a, ext.b, openings, cutH]) // eslint-disable-line react-hooks/exhaustive-deps
   useDispose(geo)
   const bb = useMemo(() => (baseboard ? buildBaseboardGeometry(wall, ext, openings, bbH, true, true) : null), [wall, ext.a, ext.b, openings, baseboard, bbH]) // eslint-disable-line react-hooks/exhaustive-deps
   useDispose(bb)
@@ -42,11 +43,13 @@ const WallMesh = memo(function WallMesh({ wall, ext, openings, selected, baseboa
         onClick={(e) => entityClick(e, wall.id, 'wall')}
         userData={{ kind: 'wall', id: wall.id }}
       />
-      {selected && <mesh geometry={geo} material={selMat} scale={[1.001, 1.001, 1.06]} />}
+      {selected && <mesh geometry={geo} material={selMat} scale={[1.001, cutH != null ? 1.001 : 1.001, 1.06]} />}
       {bb && <mesh geometry={bb} material={bbMat} receiveShadow />}
-      {openings.map((o) => (
-        <OpeningMesh key={o.id} o={o} wall={wall} selected={false} />
-      ))}
+      {openings
+        .filter((o) => cutH == null || (o.type === 'door' ? 0 : o.sill) + o.height <= cutH + 0.001)
+        .map((o) => (
+          <OpeningMesh key={o.id} o={o} wall={wall} selected={false} />
+        ))}
     </group>
   )
 })
@@ -94,13 +97,47 @@ const RoomMesh = memo(function RoomMesh({ room, walls, showCeiling, selected, sl
   )
 })
 
+// ----------------------------------------------------------------- piso e teto de formato livre
+function polyShape(pts: Array<{ x: number; y: number }>) {
+  const v = pts.map((p) => new THREE.Vector2(p.x, p.y))
+  if (THREE.ShapeUtils.isClockWise(v)) v.reverse()
+  return new THREE.Shape(v)
+}
+
+const PolyRoomMesh = memo(function PolyRoomMesh({ room, walls, showCeiling, selected }: { room: Room; walls: Wall[]; showCeiling: boolean; selected: boolean }) {
+  const floorMat = useMemo(() => getThreeMaterial(room.floor), [room.floor])
+  const ceilMat = useMemo(() => getThreeMaterial(room.ceiling), [room.ceiling])
+  const poly = useMemo(() => roomFloorPoly(room, walls), [room, walls])
+  const geo = useMemo(() => {
+    const g = new THREE.ShapeGeometry(polyShape(poly.map((p) => ({ x: p.x, y: -p.y }))))
+    g.rotateX(-Math.PI / 2)
+    return g
+  }, [poly])
+  useDispose(geo)
+  const ceilGeo = useMemo(() => {
+    const g = new THREE.ShapeGeometry(polyShape(poly))
+    g.rotateX(Math.PI / 2)
+    return g
+  }, [poly])
+  useDispose(ceilGeo)
+  return (
+    <group>
+      <mesh geometry={geo} material={floorMat} receiveShadow position={[0, 0.001, 0]} onClick={(e) => floorClick(e, room.id)} userData={{ kind: 'room', id: room.id }} />
+      {selected && <mesh geometry={geo} position={[0, 0.004, 0]}><meshBasicMaterial color={SEL} transparent opacity={0.28} depthWrite={false} /></mesh>}
+      {showCeiling && <mesh geometry={ceilGeo} material={ceilMat} position={[0, room.ceilingHeight, 0]} receiveShadow />}
+    </group>
+  )
+})
+
 // ----------------------------------------------------------------- conjunto
 export function Architecture() {
   const doc = useStore((s) => s.doc)
   const selection = useStore((s) => s.selection)
   const ceilingOverride = useStore((s) => s.ceilingOverride)
   const mode = useStore((s) => s.mode)
-  const showCeiling = ceilingOverride !== null ? ceilingOverride : mode === 'walk' || mode === 'render' || mode === 'presentation'
+  const cutHeight = useStore((s) => s.cutHeight)
+  const cutH = mode === 'cut' ? cutHeight : null
+  const showCeiling = mode === 'cut' ? false : ceilingOverride !== null ? ceilingOverride : mode === 'walk' || mode === 'render' || mode === 'presentation'
   void isCeilingVisible
   const ext = useMemo(() => computeExtensions(doc.walls), [doc.walls])
   const wallList = useMemo(() => Object.values(doc.walls), [doc.walls])
@@ -116,11 +153,15 @@ export function Architecture() {
   return (
     <group>
       {wallList.map((w) => (
-        <WallMesh key={w.id} wall={w} ext={ext[w.id] ?? { a: 0, b: 0 }} openings={openingsByWall[w.id]} selected={sel.has(w.id)} baseboard={baseboard} bbH={baseboardHeight} bbColor={baseboardColor} />
+        <WallMesh key={w.id} wall={w} ext={ext[w.id] ?? { a: 0, b: 0 }} openings={openingsByWall[w.id]} selected={sel.has(w.id)} baseboard={baseboard} bbH={baseboardHeight} bbColor={baseboardColor} cutH={cutH} />
       ))}
-      {roomList.map((r) => (
-        <RoomMesh key={r.id} room={r} walls={wallList} showCeiling={showCeiling} selected={sel.has(r.id)} slab={doc.settings.floorSlab} />
-      ))}
+      {roomList.map((r) =>
+        r.poly && r.poly.length >= 3 ? (
+          <PolyRoomMesh key={r.id} room={r} walls={wallList} showCeiling={showCeiling} selected={sel.has(r.id)} />
+        ) : (
+          <RoomMesh key={r.id} room={r} walls={wallList} showCeiling={showCeiling} selected={sel.has(r.id)} slab={doc.settings.floorSlab} />
+        ),
+      )}
       {/* laje externa sob o apartamento */}
       <Slab />
       {/* seleção de aberturas */}
@@ -144,31 +185,44 @@ export function Architecture() {
 
 function Slab() {
   const doc = useStore((s) => s.doc)
+  const geos = useMemo(() => {
+    const rooms = Object.values(doc.rooms)
+    const walls = Object.values(doc.walls)
+    const out: THREE.BufferGeometry[] = []
+    rooms.forEach((r, i) => {
+      const fp = orient(roomFloorPoly(r, walls))
+      const outer = offsetPoly(fp, -0.25)
+      const g = new THREE.ExtrudeGeometry(polyShape(outer.map((p) => ({ x: p.x, y: -p.y }))), { depth: 0.12, bevelEnabled: false })
+      g.rotateX(-Math.PI / 2)
+      g.translate(0, -0.12 - i * 0.0003, 0)
+      out.push(g)
+    })
+    return out
+  }, [doc.rooms, doc.walls])
+  useEffect(() => () => geos.forEach((g) => g.dispose()), [geos])
   const rect = useMemo(() => {
+    if (geos.length) return null
     const pts: number[] = []
     for (const w of Object.values(doc.walls)) pts.push(w.a.x, w.a.y, w.b.x, w.b.y)
     if (!pts.length) return null
-    let x0 = Infinity
-    let y0 = Infinity
-    let x1 = -Infinity
-    let y1 = -Infinity
-    for (let i = 0; i < pts.length; i += 2) {
-      x0 = Math.min(x0, pts[i])
-      x1 = Math.max(x1, pts[i])
-      y0 = Math.min(y0, pts[i + 1])
-      y1 = Math.max(y1, pts[i + 1])
-    }
-    return { x0, y0, x1, y1 }
-  }, [doc.walls])
-  if (!rect || !doc.settings.floorSlab) return null
-  const m = 0.25
-  const w = rect.x1 - rect.x0 + m * 2
-  const d = rect.y1 - rect.y0 + m * 2
+    const xs = pts.filter((_, i) => i % 2 === 0)
+    const ys = pts.filter((_, i) => i % 2 === 1)
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
+  }, [doc.walls, geos.length])
+  if (!doc.settings.floorSlab) return null
+  const mat = getFixedMaterial('wood')
   return (
-    <mesh position={[(rect.x0 + rect.x1) / 2, -0.06, (rect.y0 + rect.y1) / 2]} receiveShadow>
-      <boxGeometry args={[w, 0.12, d]} />
-      <primitive object={getFixedMaterial('wood')} attach="material" />
-    </mesh>
+    <group>
+      {geos.map((g, i) => (
+        <mesh key={i} geometry={g} material={mat} receiveShadow />
+      ))}
+      {rect && (
+        <mesh position={[(rect.x0 + rect.x1) / 2, -0.06, (rect.y0 + rect.y1) / 2]} receiveShadow>
+          <boxGeometry args={[rect.x1 - rect.x0 + 0.5, 0.12, rect.y1 - rect.y0 + 0.5]} />
+          <primitive object={mat} attach="material" />
+        </mesh>
+      )}
+    </group>
   )
 }
 

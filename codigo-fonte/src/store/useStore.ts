@@ -2,8 +2,10 @@ import { create } from 'zustand'
 import type { EntityKind, MatRef, ProjectDoc, RoomType } from '../types'
 import { newDoc } from './defaults'
 
-export type Tool = 'select' | 'wall' | 'room' | 'door' | 'window' | 'erase' | 'place' | 'paint'
-export type ViewMode = 'edit' | 'maquete' | 'presentation' | 'render' | 'walk'
+export type Tool = 'select' | 'wall' | 'room' | 'polyroom' | 'door' | 'window' | 'erase' | 'place' | 'paint' | 'measure'
+export type WallMode = 'free' | 'h' | 'v' | 'diag'
+export type MeasureMode = 'distance' | 'area'
+export type ViewMode = 'edit' | 'maquete' | 'cut' | 'presentation' | 'render' | 'walk'
 export type Layout = 'plan' | '3d' | 'split'
 export type SidebarTab =
   | 'construction'
@@ -18,7 +20,7 @@ export type SidebarTab =
   | 'lighting'
   | 'decor'
   | 'materials'
-export type ModalName = 'projects' | 'settings' | 'calculator' | 'export' | 'tutorial' | 'shortcuts' | 'about' | null
+export type ModalName = 'projects' | 'settings' | 'calculator' | 'export' | 'tutorial' | 'shortcuts' | 'about' | 'validation' | null
 export type CameraCmdName = 'top' | 'iso' | 'front' | 'side' | 'facade' | 'interior' | 'view' | 'fit'
 export interface CameraCmd {
   name: CameraCmdName
@@ -47,6 +49,9 @@ interface Store {
   // ----- UI -----
   tool: Tool
   wallKind: 'external' | 'internal' | 'partition'
+  wallMode: WallMode
+  measureMode: MeasureMode
+  cutHeight: number
   doorStyle: string
   windowStyle: string
   placeId: string | null
@@ -101,6 +106,9 @@ export const useStore = create<Store>()((set, get) => ({
 
   tool: 'select',
   wallKind: 'internal',
+  wallMode: 'free',
+  measureMode: 'distance',
+  cutHeight: 1.2,
   doorStyle: 'door-80',
   windowStyle: 'win-120',
   placeId: null,
@@ -221,7 +229,7 @@ export const useStore = create<Store>()((set, get) => ({
 }))
 
 export function exists(d: ProjectDoc, id: string) {
-  return !!(d.walls[id] || d.openings[id] || d.rooms[id] || d.items[id])
+  return !!(d.walls[id] || d.openings[id] || d.rooms[id] || d.items[id] || d.dims?.[id])
 }
 
 export function entityKind(d: ProjectDoc, id: string): EntityKind | null {
@@ -229,6 +237,7 @@ export function entityKind(d: ProjectDoc, id: string): EntityKind | null {
   if (d.openings[id]) return 'opening'
   if (d.rooms[id]) return 'room'
   if (d.items[id]) return 'item'
+  if (d.dims?.[id]) return 'dim'
   return null
 }
 

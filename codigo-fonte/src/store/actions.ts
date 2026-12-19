@@ -3,7 +3,10 @@ import { CATALOG_BY_ID, OPENING_STYLE_BY_ID } from '../furniture/catalog'
 import { closestOnSegment, dist, fitOpening, openingsOfWall, round, subtractCollinear, wallDir, wallLength, wallNormalA } from '../utils/geometry'
 import { uid } from '../utils/id'
 import { CUSTOM, customId, isCustom } from '../furniture/custom'
-import { makeItem, makeOpening, makeRoom, makeWall, ROOM_TYPES } from './defaults'
+import { makeItem, makeOpening, makeRoom, makeWall, openingDefaults, ROOM_TYPES } from './defaults'
+import { cleanPoly, offsetPoly, orient, pointInPoly, polyArea, polyBBox, polyCentroid, roomPoly } from '../utils/poly'
+import { detectFaces } from '../utils/planar'
+import { fmtLen } from '../utils/units'
 import { entityKind, useStore } from './useStore'
 
 const st = () => useStore.getState()
@@ -219,7 +222,8 @@ export function placeOpening(styleId: string, wallId: string, alongMeters: numbe
   const w = d.walls[wallId]
   const stl = OPENING_STYLE_BY_ID[styleId]
   if (!w || !stl) return null
-  const fit = fitOpening(w, alongMeters, stl.width, openingsOfWall(d.openings, wallId))
+  const dflt = openingDefaults(styleId, d.settings)
+  const fit = fitOpening(w, alongMeters, dflt.width, openingsOfWall(d.openings, wallId))
   if (!fit.ok) {
     if (!silent) st().toast(fit.reason ?? 'Não foi possível posicionar aqui.', 'error')
     return null
@@ -279,8 +283,29 @@ export function updateOpening(id: string, p: Patch<Opening>, key?: string) {
       let n = apply(o, p)
       const w = d.walls[n.wallId]
       if (w) {
+        // as medidas precisam caber na parede: limita e avisa em vez de aceitar um valor impossível
+        const L = wallLength(w)
+        const notes: string[] = []
+        const maxW = Math.max(0.1, L - 0.1)
+        if (n.width > maxW) {
+          n = { ...n, width: round(maxW) }
+          notes.push(`largura limitada a ${fmtLen(maxW)} (comprimento da parede)`)
+        }
+        if (n.width < 0.1) n = { ...n, width: 0.1 }
+        if (n.type === 'window' && n.sill + n.height > w.height - 0.03) {
+          if (n.sill > w.height - 0.2) n = { ...n, sill: round(Math.max(0, w.height - 0.2 - 0.03)) }
+          n = { ...n, height: round(Math.max(0.1, w.height - 0.03 - n.sill)) }
+          notes.push(`altura limitada a ${fmtLen(n.height)} (pé-direito ${fmtLen(w.height)})`)
+        } else if (n.type === 'door' && n.height > w.height - 0.03) {
+          n = { ...n, height: round(w.height - 0.03) }
+          notes.push(`altura limitada a ${fmtLen(n.height)} (pé-direito)`)
+        }
         const fit = fitOpening(w, n.offset, n.width, openingsOfWall(d.openings, w.id), id)
-        if (fit.ok || !fit.reason?.includes('outra')) n = { ...n, offset: fit.offset }
+        if (fit.ok || !fit.reason?.includes('outra')) {
+          if (Math.abs(fit.offset - n.offset) > 0.0005) notes.push('posição ajustada para ficar dentro da parede')
+          n = { ...n, offset: fit.offset }
+        } else notes.push('esta posição já está ocupada por outra abertura')
+        if (notes.length) queueMicrotask(() => st().toast(`Ajuste automático: ${notes.join('; ')}.`, 'info'))
       }
       return { ...d, openings: { ...d.openings, [id]: n } }
     },
@@ -308,6 +333,7 @@ export function deleteEntities(ids: string[]) {
     const openings = { ...d.openings }
     const rooms = { ...d.rooms }
     const items = { ...d.items }
+    const dims = { ...d.dims }
     for (const id of ids) {
       const k = entityKind(d, id)
       if (k === 'wall') {
@@ -316,8 +342,9 @@ export function deleteEntities(ids: string[]) {
       } else if (k === 'opening') delete openings[id]
       else if (k === 'room') delete rooms[id]
       else if (k === 'item') delete items[id]
+      else if (k === 'dim') delete dims[id]
     }
-    return { ...d, walls, openings, rooms, items }
+    return { ...d, walls, openings, rooms, items, dims }
   })
   st().set({ selection: st().selection.filter((s) => !ids.includes(s)) })
 }
@@ -373,7 +400,9 @@ export function moveEntities(ids: string[], dx: number, dy: number, base: Projec
       const walls = { ...cur.walls }
       const rooms = { ...cur.rooms }
       const items = { ...cur.items }
+      const dims = { ...cur.dims }
       const moveEnds: Vec2[] = []
+      const movedWalls: Wall[] = []
       for (const id of ids) {
         const k = entityKind(base, id)
         if (k === 'item') {
@@ -381,10 +410,19 @@ export function moveEntities(ids: string[], dx: number, dy: number, base: Projec
           items[id] = { ...cur.items[id], x: round(o.x + dx), z: round(o.z + dy) }
         } else if (k === 'room') {
           const o = base.rooms[id]
-          rooms[id] = { ...cur.rooms[id], x: round(o.x + dx), y: round(o.y + dy) }
+          rooms[id] = {
+            ...cur.rooms[id],
+            x: round(o.x + dx),
+            y: round(o.y + dy),
+            ...(o.poly ? { poly: o.poly.map((q) => ({ x: round(q.x + dx), y: round(q.y + dy) })) } : {}),
+          }
+        } else if (k === 'dim') {
+          const o = base.dims[id]
+          dims[id] = { ...cur.dims[id], a: { x: round(o.a.x + dx), y: round(o.a.y + dy) }, b: { x: round(o.b.x + dx), y: round(o.b.y + dy) } }
         } else if (k === 'wall') {
           const o = base.walls[id]
           moveEnds.push(o.a, o.b)
+          movedWalls.push(o)
           walls[id] = { ...cur.walls[id], a: { x: round(o.a.x + dx), y: round(o.a.y + dy) }, b: { x: round(o.b.x + dx), y: round(o.b.y + dy) } }
         }
       }
@@ -398,9 +436,23 @@ export function moveEntities(ids: string[], dx: number, dy: number, base: Projec
           if (dist(w.a, p) < 0.011) a = { x: round(w.a.x + dx), y: round(w.a.y + dy) }
           if (dist(w.b, p) < 0.011) b = { x: round(w.b.x + dx), y: round(w.b.y + dy) }
         }
+        // ponta apoiada no CORPO de uma parede movida (junção em T): acompanha só o deslocamento perpendicular
+        for (const mw of movedWalls) {
+          const dirw = wallDir(mw)
+          const nrm = { x: -dirw.y, y: dirw.x }
+          const pn = dx * nrm.x + dy * nrm.y
+          for (const [which, q] of [['a', w.a], ['b', w.b]] as const) {
+            if (dist(q, mw.a) < 0.011 || dist(q, mw.b) < 0.011) continue
+            if (closestOnSegment(q, mw.a, mw.b).dist < 0.02) {
+              const moved = { x: round(q.x + nrm.x * pn), y: round(q.y + nrm.y * pn) }
+              if (which === 'a') a = moved
+              else b = moved
+            }
+          }
+        }
         if (a !== cur.walls[w.id].a || b !== cur.walls[w.id].b) walls[w.id] = { ...cur.walls[w.id], a, b }
       }
-      return { ...cur, walls, rooms, items }
+      return { ...cur, walls, rooms, items, dims }
     },
     { transient: opts?.transient },
   )
@@ -428,6 +480,7 @@ export function applyMaterial(ids: string[], matRef: MatRef, opts?: { wallSide?:
     const openings = { ...d.openings }
     const rooms = { ...d.rooms }
     const items = { ...d.items }
+    const dims = { ...d.dims }
     for (const id of ids) {
       const k = entityKind(d, id)
       if (k === 'wall') {
@@ -559,3 +612,122 @@ export function buildSample(doc: ProjectDoc): ProjectDoc {
 
 export const nameForType = (t: RoomType) => ROOM_TYPES[t].label
 export { wallNormalA }
+
+
+// ------------------------------------------------------------------ ambientes de formato livre
+/** Cria um ambiente poligonal. `poly` é a área LIVRE; as paredes são geradas ao redor (reaproveitando as existentes). */
+export function createPolygonRoom(points: Vec2[], type: RoomType = 'outro', kind: WallKind = 'internal', name?: string): string | null {
+  const poly = cleanPoly(orient(points.map((p) => ({ x: round(p.x), y: round(p.y) }))), 1e-3)
+  if (poly.length < 3 || polyArea(poly) < 0.25) {
+    st().toast('O ambiente precisa de pelo menos 3 pontos e 0,25 m² de área.', 'error')
+    return null
+  }
+  let roomId: string | null = null
+  mut((d) => {
+    const t = d.settings.thickness[kind]
+    const walls = { ...d.walls }
+    const n = poly.length
+    const out = poly.map(() => t / 2)
+    const covered = poly.map(() => false)
+    poly.forEach((p, i) => {
+      const q = poly[(i + 1) % n]
+      const L = dist(p, q)
+      const dir = { x: (q.x - p.x) / L, y: (q.y - p.y) / L }
+      const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+      for (const ow of Object.values(walls)) {
+        const od = wallDir(ow)
+        if (Math.abs(od.x * dir.y - od.y * dir.x) > 0.01) continue
+        const off = Math.abs((mid.x - ow.a.x) * od.y - (mid.y - ow.a.y) * od.x)
+        if (Math.abs(off - ow.thickness / 2) > 0.02) continue
+        const ta = (p.x - ow.a.x) * od.x + (p.y - ow.a.y) * od.y
+        const tb = (q.x - ow.a.x) * od.x + (q.y - ow.a.y) * od.y
+        const ov = Math.min(Math.max(ta, tb), wallLength(ow)) - Math.max(Math.min(ta, tb), 0)
+        if (ov > L * 0.5) {
+          out[i] = ow.thickness / 2
+          covered[i] = true
+          break
+        }
+      }
+    })
+    const axis = offsetPoly(poly, out.map((v) => -v))
+    axis.forEach((p, i) => {
+      if (covered[i]) return
+      const q = axis[(i + 1) % n]
+      for (const [pa, pb] of subtractCollinear(p, q, Object.values(walls))) {
+        const wl = makeWall(d.settings, { x: round(pa.x), y: round(pa.y) }, { x: round(pb.x), y: round(pb.y) }, kind)
+        walls[wl.id] = wl
+      }
+    })
+    const bb = polyBBox(poly)
+    const room = makeRoom(name ?? nextRoomName(d, type), type, round(bb.minX), round(bb.minY), round(bb.w), round(bb.d), d.settings.wallHeight)
+    room.poly = poly
+    roomId = room.id
+    return { ...d, walls, rooms: { ...d.rooms, [room.id]: room } }
+  })
+  if (roomId) st().select([roomId])
+  return roomId
+}
+
+/**
+ * Identifica os espaços fechados pelas paredes. Cria ambientes para os espaços sem ambiente e atualiza
+ * a geometria dos ambientes existentes (nome, tipo e acabamentos são preservados).
+ */
+export function detectRooms(opts?: { silent?: boolean }): { created: number; updated: number; faces: number } {
+  let created = 0
+  let updated = 0
+  let faces = 0
+  const type = st().roomType
+  mut((d) => {
+    const found = detectFaces(Object.values(d.walls)).filter((f) => f.area >= 0.5)
+    faces = found.length
+    const rooms = { ...d.rooms }
+    const taken = new Set<string>()
+    const nameDoc: ProjectDoc = { ...d, rooms }
+    for (const f of found) {
+      const match = Object.values(rooms).find((r) => !taken.has(r.id) && (pointInPoly(polyCentroid(roomPoly(r)), f.interior) || pointInPoly(f.centroid, roomPoly(r))))
+      const bb = polyBBox(f.interior)
+      const axisAligned = f.interior.length === 4 && f.interior.every((p, i) => {
+        const q = f.interior[(i + 1) % 4]
+        return Math.abs(p.x - q.x) < 1e-3 || Math.abs(p.y - q.y) < 1e-3
+      })
+      const geom = {
+        x: round(bb.minX),
+        y: round(bb.minY),
+        w: round(bb.w),
+        d: round(bb.d),
+        poly: axisAligned ? undefined : f.interior.map((p) => ({ x: round(p.x), y: round(p.y) })),
+      }
+      if (match) {
+        taken.add(match.id)
+        const same = Math.abs(polyArea(roomPoly(match)) - f.area) < 0.005 && Math.abs(match.x - geom.x) < 0.005 && Math.abs(match.y - geom.y) < 0.005
+        if (!same) {
+          rooms[match.id] = { ...match, ...geom }
+          if (!geom.poly) delete rooms[match.id].poly
+          updated++
+        }
+      } else {
+        const r = makeRoom(nextRoomName({ ...nameDoc, rooms }, type), type, geom.x, geom.y, geom.w, geom.d, d.settings.wallHeight)
+        if (geom.poly) r.poly = geom.poly
+        rooms[r.id] = r
+        taken.add(r.id)
+        created++
+      }
+    }
+    return created || updated ? { ...d, rooms } : d
+  })
+  if (!opts?.silent) {
+    const t = st().toast
+    if (!faces) t('Nenhum espaço fechado encontrado. Feche o contorno com paredes conectadas.', 'info')
+    else if (!created && !updated) t(`${faces} espaço(s) fechado(s) já estão como ambientes.`, 'info')
+    else t(`Ambientes: ${created} criado(s), ${updated} atualizado(s).`, 'success')
+  }
+  return { created, updated, faces }
+}
+
+// ------------------------------------------------------------------ cotas manuais
+export function addDim(a: Vec2, b: Vec2, offset = 0.4): string | null {
+  if (dist(a, b) < 0.01) return null
+  const id = uid('c')
+  mut((d) => ({ ...d, dims: { ...d.dims, [id]: { id, a: { x: round(a.x), y: round(a.y) }, b: { x: round(b.x), y: round(b.y) }, offset } } }))
+  return id
+}

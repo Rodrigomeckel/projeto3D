@@ -1,3 +1,4 @@
+import { preloadFurniture } from '../furniture/models'
 import type { ProjectDoc } from '../types'
 import { useStore } from '../store/useStore'
 import { newDoc } from '../store/defaults'
@@ -14,6 +15,7 @@ export function openDoc(doc: ProjectDoc) {
 
 /** Inicialização: recupera o último projeto (ou cópia de emergência mais nova). Cria o primeiro projeto se necessário. */
 export async function bootstrap(): Promise<'restored' | 'new' | 'recovered'> {
+  preloadFurniture()
   await loadCustomModels()
   const recovery = readRecovery()
   try {

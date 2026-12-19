@@ -5,7 +5,14 @@ import { saveNow } from './useAutosave'
 
 export const SHORTCUTS: Array<[string, string]> = [
   ['V', 'Ferramenta de seleção'],
-  ['W', 'Desenhar paredes'],
+  ['W', 'Desenhar paredes (livre)'],
+  ['H / U / L', 'Parede horizontal / vertical / diagonal 45°'],
+  ['P', 'Divisória (parede fina)'],
+  ['A', 'Ambiente de forma livre (polígono)'],
+  ['M', 'Medir (de novo: alterna distância/área)'],
+  ['S', 'Liga/desliga snap à grade'],
+  ['Enter / Backspace', 'Fechar polígono ou confirmar medida digitada / remover último vértice'],
+  ['Ctrl (ao desenhar)', 'Precisão de 1 cm'],
   ['R', 'Criar ambiente (retângulo)'],
   ['D', 'Inserir porta'],
   ['J', 'Inserir janela'],
@@ -76,7 +83,9 @@ export function useShortcuts() {
         rotateSelectionItems((k === 'q' ? -1 : 1) * (e.shiftKey ? 90 : 15))
         return
       }
-      if (k === 'delete' || k === 'backspace') {
+      // ao desenhar, números/vírgula pertencem ao comprimento digitado (não trocam o layout)
+      if (['wall', 'polyroom', 'measure'].includes(S.tool) && /^[0-9.,]$/.test(k)) return
+      if (k === 'delete' || (k === 'backspace' && S.tool === 'select')) {
         if (S.selection.length) {
           e.preventDefault()
           deleteSelection()
@@ -97,7 +106,14 @@ export function useShortcuts() {
       }
       const map: Record<string, () => void> = {
         v: () => S.set({ tool: 'select', hint: '' }),
-        w: () => S.set({ tool: 'wall', tab: 'walls', layout: S.layout === '3d' ? 'split' : S.layout }),
+        w: () => S.set({ tool: 'wall', wallMode: 'free', tab: 'walls', layout: S.layout === '3d' ? 'split' : S.layout }),
+        h: () => S.set({ tool: 'wall', wallMode: 'h', tab: 'walls', layout: S.layout === '3d' ? 'split' : S.layout }),
+        u: () => S.set({ tool: 'wall', wallMode: 'v', tab: 'walls', layout: S.layout === '3d' ? 'split' : S.layout }),
+        l: () => S.set({ tool: 'wall', wallMode: 'diag', tab: 'walls', layout: S.layout === '3d' ? 'split' : S.layout }),
+        p: () => S.set({ tool: 'wall', wallMode: 'free', wallKind: 'partition', tab: 'walls', layout: S.layout === '3d' ? 'split' : S.layout }),
+        a: () => S.set({ tool: 'polyroom', tab: 'construction', layout: S.layout === '3d' ? 'split' : S.layout }),
+        m: () => S.set(S.tool === 'measure' ? { measureMode: S.measureMode === 'distance' ? 'area' : 'distance' } : { tool: 'measure', layout: S.layout === '3d' ? 'split' : S.layout }),
+        s: () => import('../store/actions').then(({ updateSettings }) => updateSettings({ snap: !useStore.getState().doc.settings.snap })),
         r: () => S.set({ tool: 'room', tab: 'construction', layout: S.layout === '3d' ? 'split' : S.layout }),
         d: () => S.set({ tool: 'door', tab: 'doors' }),
         j: () => S.set({ tool: 'window', tab: 'windows' }),

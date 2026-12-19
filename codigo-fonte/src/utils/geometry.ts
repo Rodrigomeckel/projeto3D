@@ -1,4 +1,6 @@
 import type { Opening, Room, Vec2, Wall } from '../types'
+import { fmtAreaU, fmtLen } from './units'
+import { polyArea, polyPerimeter } from './poly'
 
 export const EPS = 1e-6
 export const DEG = Math.PI / 180
@@ -47,9 +49,9 @@ export function closestOnSegment(p: Vec2, a: Vec2, b: Vec2): ClosestResult {
 }
 
 // ---------- Formatação ----------
-export const fmtM = (m: number, d = 2) => `${m.toFixed(d).replace('.', ',')} m`
+export const fmtM = (m: number, d?: number) => fmtLen(m, d)
 export const fmtCm = (m: number) => `${Math.round(m * 100)} cm`
-export const fmtArea = (m2: number) => `${m2.toFixed(2).replace('.', ',')} m²`
+export const fmtArea = (m2: number) => fmtAreaU(m2)
 export const fmtNum = (n: number, d = 2) => n.toFixed(d).replace('.', ',')
 export const fmtMoney = (n: number) =>
   n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -165,8 +167,8 @@ export function fitOpening(
 }
 
 // ---------- Ambientes ----------
-export const roomArea = (r: Room) => r.w * r.d
-export const roomPerimeter = (r: Room) => 2 * (r.w + r.d)
+export const roomArea = (r: Room) => (r.poly && r.poly.length >= 3 ? polyArea(r.poly) : r.w * r.d)
+export const roomPerimeter = (r: Room) => (r.poly && r.poly.length >= 3 ? polyPerimeter(r.poly) : 2 * (r.w + r.d))
 
 /** Retângulo do piso: expande até o eixo das paredes vizinhas para não deixar vãos sob as portas. */
 export function roomFloorRect(r: Room, walls: Wall[]) {

@@ -8,13 +8,14 @@ import { placeItem } from '../scene/interaction'
 import { setMode } from '../store/ui'
 import { Slider } from './ui'
 import { exportPNG } from '../export/exporters'
+import { fmtM } from '../utils/geometry'
 
 export function Viewport() {
   const layout = useStore((s) => s.layout)
   const mode = useStore((s) => s.mode)
   const webglError = useStore((s) => s.webglError)
-  const showPlan = (mode === 'edit' || mode === 'maquete') && (layout === 'plan' || layout === 'split')
-  const show3d = !(mode === 'edit' || mode === 'maquete') || layout === '3d' || layout === 'split'
+  const showPlan = (mode === 'edit' || mode === 'maquete' || mode === 'cut') && (layout === 'plan' || layout === 'split')
+  const show3d = !(mode === 'edit' || mode === 'maquete' || mode === 'cut') || layout === '3d' || layout === 'split'
   const split = showPlan && show3d
   const [key, setKey] = useState(0)
 
@@ -85,6 +86,25 @@ function WebGLGuard({ children }: { children: React.ReactNode }) {
       </div>
     )
   return <>{children}</>
+}
+
+function CutBar() {
+  const cut = useStore((s) => s.cutHeight)
+  const set = useStore((s) => s.set)
+  const H = useStore((s) => Math.max(2.4, ...Object.values(s.doc.walls).map((w) => w.height)))
+  return (
+    <div className="absolute right-3 top-14 z-10 w-72 rounded-xl border border-[var(--line)] bg-[var(--panel)]/90 px-4 py-2.5 backdrop-blur" data-testid="cut-bar">
+      <Slider label="Altura do corte" min={0.3} max={H} step={0.05} value={Math.min(cut, H)} onChange={(v) => set({ cutHeight: v })} fmt={(v) => fmtM(v)} />
+      <div className="mt-1.5 flex gap-1.5">
+        {[0.5, 1.2, 1.5, 2.1].map((v) => (
+          <button key={v} className={`btn !px-2 !py-0.5 text-[11px] ${Math.abs(cut - v) < 0.01 ? 'active' : ''}`} onClick={() => set({ cutHeight: v })}>
+            {fmtM(v)}
+          </button>
+        ))}
+        <button className="btn !px-2 !py-0.5 text-[11px]" onClick={() => set({ cutHeight: H })}>Inteira</button>
+      </div>
+    </div>
+  )
 }
 
 function Overlay3D() {
@@ -162,8 +182,9 @@ function Overlay3D() {
 
   return (
     <>
+      {mode === 'cut' && <CutBar />}
       <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
-        <span className="rounded-md bg-black/40 px-2 py-1 text-[11px] uppercase tracking-wider text-white/60">Visualização 3D</span>
+        <span className="rounded-md bg-black/40 px-2 py-1 text-[11px] uppercase tracking-wider text-white/60">{mode === 'cut' ? 'Modo corte' : 'Visualização 3D'}</span>
         <ViewBtn title="Vista superior (T)" onClick={() => send('top')}>
           Superior
         </ViewBtn>

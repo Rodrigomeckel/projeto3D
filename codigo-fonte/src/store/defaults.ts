@@ -3,8 +3,8 @@ import { CATALOG_BY_ID, OPENING_STYLE_BY_ID } from '../furniture/catalog'
 import { uid } from '../utils/id'
 
 export const DEFAULT_SETTINGS: Settings = {
-  wallHeight: 2.7,
-  thickness: { external: 0.2, internal: 0.15, partition: 0.075 },
+  wallHeight: 2.8,
+  thickness: { external: 0.15, internal: 0.1, partition: 0.075 },
   doorHeight: 2.1,
   baseboard: true,
   baseboardHeight: 0.1,
@@ -18,6 +18,16 @@ export const DEFAULT_SETTINGS: Settings = {
   exposure: 1,
   buildingContext: true,
   floorSlab: true,
+  unit: 'm',
+  precision: 2,
+  showRulers: true,
+  snapGeo: true,
+  snapObjects: true,
+  doorW: 0.8,
+  doorEntryW: 0.9,
+  winW: 1.2,
+  winH: 1.2,
+  winSill: 1.0,
 }
 
 export const DEFAULT_CALC: CalcSettings = {
@@ -53,7 +63,7 @@ export const mat = (id: string, extra?: Partial<MatRef>): MatRef => ({ id, ...ex
 export function newDoc(name = 'Meu Apartamento'): ProjectDoc {
   const now = Date.now()
   return {
-    schema: 1,
+    schema: 2,
     id: uid('proj'),
     name,
     createdAt: now,
@@ -63,6 +73,7 @@ export function newDoc(name = 'Meu Apartamento'): ProjectDoc {
     openings: {},
     rooms: {},
     items: {},
+    dims: {},
     views: [],
     calc: { ...DEFAULT_CALC, prices: { ...DEFAULT_CALC.prices } },
   }
@@ -92,8 +103,25 @@ export function makeWall(
   }
 }
 
+/** Medidas de uma abertura: usa os padrões editáveis do projeto para os modelos principais. */
+export function openingDefaults(styleId: string, s: Settings): { width: number; height: number; sill: number } {
+  const st = OPENING_STYLE_BY_ID[styleId] ?? OPENING_STYLE_BY_ID['door-80']
+  let { width, height, sill } = st
+  if (st.type === 'door') {
+    height = Math.min(st.height, s.doorHeight + (st.id === 'door-balcony' ? 0.1 : 0))
+    if (st.id === 'door-80') width = s.doorW
+    if (st.id === 'door-90') width = s.doorEntryW
+  } else if (st.id === 'win-120') {
+    width = s.winW
+    height = s.winH
+    sill = s.winSill
+  }
+  return { width, height, sill }
+}
+
 export function makeOpening(styleId: string, wallId: string, offset: number, s: Settings): Opening {
   const st = OPENING_STYLE_BY_ID[styleId] ?? OPENING_STYLE_BY_ID['door-80']
+  const dims = openingDefaults(st.id, s)
   return {
     id: uid(st.type === 'door' ? 'd' : 'j'),
     wallId,
@@ -101,9 +129,9 @@ export function makeOpening(styleId: string, wallId: string, offset: number, s: 
     style: st.id,
     name: st.name,
     offset,
-    width: st.width,
-    height: st.type === 'door' ? Math.min(st.height, s.doorHeight + (st.id === 'door-balcony' ? 0.1 : 0)) : st.height,
-    sill: st.sill,
+    width: dims.width,
+    height: dims.height,
+    sill: dims.sill,
     hinge: 'left',
     swing: 1,
     openAngle: st.kind === 'swing' || st.kind === 'entry' || st.kind === 'double' ? 0 : 0,

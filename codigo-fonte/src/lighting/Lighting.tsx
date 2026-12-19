@@ -61,10 +61,10 @@ export function Lighting({ quality }: { quality: 'edit' | 'high' }) {
         intensity={sunI * 2.6 * dayFactor}
         castShadow
         shadow-mapSize={[mapSize, mapSize]}
-        shadow-camera-left={-c.r}
-        shadow-camera-right={c.r}
-        shadow-camera-top={c.r}
-        shadow-camera-bottom={-c.r}
+        shadow-camera-left={-(c.r * 0.75 + 7)}
+        shadow-camera-right={c.r * 0.75 + 7}
+        shadow-camera-top={c.r * 0.75 + 7}
+        shadow-camera-bottom={-(c.r * 0.75 + 7)}
         shadow-camera-near={1}
         shadow-camera-far={90}
         shadow-bias={-0.0004}

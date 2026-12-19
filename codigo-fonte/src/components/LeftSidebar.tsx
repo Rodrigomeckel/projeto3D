@@ -5,16 +5,18 @@ import {
 import { useStore, type SidebarTab, type Tool } from '../store/useStore'
 import { CATALOG, CATEGORY_LABEL, OPENING_STYLES, type CatCategory, type CatalogItem } from '../furniture/catalog'
 import { getThumb } from '../furniture/thumbs'
+import { useModelsVersion } from '../furniture/models'
 import { MATERIAL_CATEGORIES, MATERIALS, swatchColor, type MatCategory } from '../materials/library'
 import { ROOM_TYPES, WALL_KIND_LABEL } from '../store/defaults'
-import { applyMaterial, buildSample, createRoom, updateSettings, addWalls } from '../store/actions'
+import { applyMaterial, buildSample, createRoom, updateSettings, addWalls, detectRooms } from '../store/actions'
 import { Field, MaterialSelect, Num, Row, Section, Slider, Toggle } from './ui'
 import type { MatRef, RoomType, WallKind } from '../types'
 import { fmtM } from '../utils/geometry'
+import { fmtLen } from '../utils/units'
 import { placeItem } from '../scene/interaction'
 import { saveNow } from '../hooks/useAutosave'
 import { CUSTOM, deleteCustomModel, importModelFile } from '../furniture/custom'
-import { Trash2, Upload } from 'lucide-react'
+import { Ruler, Trash2, Upload } from 'lucide-react'
 
 const TABS: Array<{ id: SidebarTab; label: string; icon: ReactNode }> = [
   { id: 'construction', label: 'Construção', icon: <Building2 size={18} /> },
@@ -54,7 +56,13 @@ export function LeftSidebar() {
         {tab === 'walls' && <WallsTab />}
         {tab === 'doors' && <OpeningsTab type="door" />}
         {tab === 'windows' && <OpeningsTab type="window" />}
-        {tab === 'floors' && <SurfaceTab slot="floor" />}
+        {tab === 'floors' && (
+          <>
+            <SurfaceTab slot="floor" />
+            <div className="section-title">Objetos de piso</div>
+            <CatalogTab cats={['decoracao']} onlySub="Pisos" />
+          </>
+        )}
         {tab === 'ceilings' && <SurfaceTab slot="ceiling" />}
         {tab === 'furniture' && <CatalogTab cats={['sala', 'quarto']} />}
         {tab === 'kitchen' && <CatalogTab cats={['cozinha']} />}
@@ -106,6 +114,16 @@ function ConstructionTab() {
         <ToolBtn id="door" label="Porta" icon={<DoorOpen size={14} />} hint="D · clique na parede" />
         <ToolBtn id="window" label="Janela" icon={<PanelTop size={14} />} hint="J · clique na parede" />
         <ToolBtn id="erase" label="Apagar" icon={<Eraser size={14} />} hint="E · clique no elemento" />
+        <ToolBtn id="polyroom" label="Ambiente livre" icon={<Square size={14} />} hint="A · polígono" />
+        <ToolBtn id="measure" label="Medir" icon={<Ruler size={14} />} hint="M · cota / área" />
+      </div>
+      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+        <button className="btn justify-center" data-testid="detect-rooms" onClick={() => detectRooms()} title="Cria/atualiza ambientes a partir dos espaços fechados pelas paredes">
+          Detectar ambientes
+        </button>
+        <button className="btn justify-center" data-testid="open-validation" onClick={() => set({ modal: 'validation' })}>
+          Validar planta
+        </button>
       </div>
 
       <Section title="Tipo do ambiente">
@@ -122,10 +140,10 @@ function ConstructionTab() {
       <Section title="Criar ambiente por medida">
         <p className="text-[11.5px] text-[var(--muted)]">Medidas da área livre interna, de parede a parede.</p>
         <Row>
-          <Field label="Largura (m)">
+          <Field label="Largura">
             <Num value={w} onChange={setW} step={0.1} min={0.5} max={30} decimals={2} suffix="m" />
           </Field>
-          <Field label="Profundidade (m)">
+          <Field label="Profundidade">
             <Num value={d} onChange={setD} step={0.1} min={0.5} max={30} decimals={2} suffix="m" />
           </Field>
         </Row>
@@ -233,7 +251,14 @@ function WallsTab() {
         {kinds.map((k) => (
           <button key={k} className={`btn w-full !justify-between ${wallKind === k ? 'active' : ''}`} onClick={() => set({ wallKind: k, tool: 'wall' })}>
             <span>{WALL_KIND_LABEL[k]}</span>
-            <span className="text-[var(--muted)]">{Math.round(doc.settings.thickness[k] * 1000) / 10} cm</span>
+            <span className="text-[var(--muted)]">{fmtLen(doc.settings.thickness[k], 3)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-4 gap-1">
+        {([['free', 'Livre', 'W'], ['h', 'Horiz.', 'H'], ['v', 'Vert.', 'U'], ['diag', '45°', 'L']] as const).map(([m, l, k]) => (
+          <button key={m} data-testid={`wallmode-${m}`} title={`Parede ${l} (${k})`} className={`btn !px-1 justify-center ${tool === 'wall' && useStore.getState().wallMode === m ? 'active' : ''}`} onClick={() => set({ tool: 'wall', wallMode: m, layout: useStore.getState().layout === '3d' ? 'split' : useStore.getState().layout })}>
+            {l}
           </button>
         ))}
       </div>
@@ -257,10 +282,10 @@ function WallsTab() {
 
       <Section title="Parede por medida">
         <Row>
-          <Field label="Início X (m)">
+          <Field label="Início X">
             <Num value={sx} onChange={setSx} step={0.1} decimals={2} suffix="m" />
           </Field>
-          <Field label="Início Y (m)">
+          <Field label="Início Y">
             <Num value={sy} onChange={setSy} step={0.1} decimals={2} suffix="m" />
           </Field>
           <Field label="Comprimento">
@@ -395,17 +420,18 @@ function SurfaceTab({ slot }: { slot: 'floor' | 'ceiling' }) {
 
 // ------------------------------------------------------------------ catálogo
 function Thumb({ item }: { item: CatalogItem }) {
-  const url = useMemo(() => getThumb(item.id), [item.id])
+  const mv = useModelsVersion()
+  const url = useMemo(() => getThumb(item.id), [item.id, mv])
   return url ? <img src={url} alt="" className="h-full w-full object-contain" draggable={false} /> : <Armchair className="text-white/30" />
 }
 
-function CatalogTab({ cats }: { cats: CatCategory[] }) {
+function CatalogTab({ cats, onlySub }: { cats: CatCategory[]; onlySub?: string }) {
   const placeId = useStore((s) => s.placeId)
   const tool = useStore((s) => s.tool)
   const set = useStore((s) => s.set)
   const [q, setQ] = useState('')
   const [sub, setSub] = useState<string>('Todos')
-  const items = CATALOG.filter((c) => cats.includes(c.category))
+  const items = CATALOG.filter((c) => cats.includes(c.category) && (!onlySub || c.sub === onlySub))
   const subs = ['Todos', ...Array.from(new Set(items.map((i) => i.sub)))]
   const visible = items.filter((i) => (sub === 'Todos' || i.sub === sub) && (!q || i.name.toLowerCase().includes(q.toLowerCase())))
   return (
@@ -414,7 +440,7 @@ function CatalogTab({ cats }: { cats: CatCategory[] }) {
         <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40" />
         <input className="input !pl-8" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <div className="my-2 flex flex-wrap gap-1">
+      <div className={`my-2 flex flex-wrap gap-1 ${onlySub ? 'hidden' : ''}`}>
         {subs.map((s) => (
           <button key={s} className={`btn !px-2 !py-0.5 text-[11px] ${sub === s ? 'active' : ''}`} onClick={() => setSub(s)}>
             {s}

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { CATALOG_BY_ID } from './catalog'
 import { buildParts, mergeBySlot } from './builders'
 import { getFixedMaterial, getThreeMaterial } from '../materials/textures'
+import { FURNITURE_MODEL, fitClone, getReadyModel, loadModel } from './models'
 
 // Miniaturas 3D geradas sob demanda por um renderer offscreen único e guardadas em cache.
 const cache = new Map<string, string>()
@@ -29,6 +30,9 @@ export function getThumb(catalogId: string): string | null {
   const hit = cache.get(catalogId)
   if (hit) return hit
   const c = CATALOG_BY_ID[catalogId]
+  const fm = FURNITURE_MODEL[catalogId]
+  const glbModel = fm ? getReadyModel(fm.key) : null
+  if (fm && !glbModel) loadModel(fm.key).catch(() => undefined)
   const r = getRenderer()
   if (!c || !r) return null
   const scene = new THREE.Scene()
@@ -37,7 +41,8 @@ export function getThumb(catalogId: string): string | null {
   sun.position.set(2, 4, 3)
   scene.add(sun)
   const g = new THREE.Group()
-  const geos = mergeBySlot(buildParts(c.model, c.w, c.h, c.d, c.opts ?? {}))
+  const geos = glbModel ? new Map() : mergeBySlot(buildParts(c.model, c.w, c.h, c.d, c.opts ?? {}))
+  if (glbModel) g.add(fitClone(glbModel, c.w, c.h, c.d, fm.rot ?? 0))
   const main = getThreeMaterial({ id: c.mat }, 'object')
   const accent = getThreeMaterial({ id: c.mat2 ?? c.mat }, 'object')
   geos.forEach((geo, slot) => {
@@ -56,6 +61,6 @@ export function getThumb(catalogId: string): string | null {
   r.render(scene, cam)
   const url = r.domElement.toDataURL('image/png')
   geos.forEach((geo) => geo.dispose())
-  cache.set(catalogId, url)
+  if (!fm || glbModel) cache.set(catalogId, url)
   return url
 }

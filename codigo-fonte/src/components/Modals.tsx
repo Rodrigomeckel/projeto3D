@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Copy, FilePlus2, FileText, Box, Image as ImageIcon, Printer, Trash2, FileJson, FolderOpen } from 'lucide-react'
 import { useStore } from '../store/useStore'
 import { Confirm, Field, Modal, Num, Row, Section, Slider, Toggle } from './ui'
@@ -8,6 +8,8 @@ import { createProject, openDoc } from '../projects/session'
 import { saveNow } from '../hooks/useAutosave'
 import { exportGLB, exportJSON, exportPDF, exportPNG } from '../export/exporters'
 import { updateSettings } from '../store/actions'
+import { validateDoc, type Issue } from '../utils/validate'
+import { detectRooms } from '../store/actions'
 import { computeCalc } from '../calculator/calc'
 import { fmtArea, fmtMoney, fmtNum } from '../utils/geometry'
 
@@ -28,6 +30,8 @@ export function Modals() {
       return <ShortcutsModal onClose={close} />
     case 'tutorial':
       return <TutorialModal onClose={close} />
+    case 'validation':
+      return <ValidationModal onClose={close} />
     default:
       return null
   }
@@ -144,6 +148,21 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
       <div className="grid gap-x-8 sm:grid-cols-2">
         <div>
           <Section title="Planta e medidas">
+            <Row>
+              <Field label="Unidade de medida">
+                <select className="select" data-testid="set-unit" value={s.unit} onChange={(e) => updateSettings({ unit: e.target.value as 'm' | 'cm' })}>
+                  <option value="m">Metros (m)</option>
+                  <option value="cm">Centímetros (cm)</option>
+                </select>
+              </Field>
+              <Field label="Casas decimais">
+                <select className="select" value={s.precision} onChange={(e) => updateSettings({ precision: parseInt(e.target.value) })}>
+                  <option value={0}>0</option>
+                  <option value={1}>1</option>
+                  <option value={2}>2</option>
+                </select>
+              </Field>
+            </Row>
             <Field label="Tamanho da grade">
               <select className="select" value={s.gridSize} onChange={(e) => updateSettings({ gridSize: parseFloat(e.target.value) })}>
                 <option value={0.05}>5 cm</option>
@@ -157,6 +176,9 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
             <Toggle label="Ímã de paredes para móveis" checked={s.wallMagnet} onChange={(v) => updateSettings({ wallMagnet: v })} />
             <Toggle label="Mostrar grade" checked={showGrid} onChange={(v) => set({ showGrid: v })} />
             <Toggle label="Mostrar cotas" checked={showDims} onChange={(v) => set({ showDims: v })} />
+            <Toggle label="Mostrar réguas" checked={s.showRulers} onChange={(v) => updateSettings({ showRulers: v })} />
+            <Toggle label="Snap geométrico (pontas, pontos médios, paredes)" checked={s.snapGeo} onChange={(v) => updateSettings({ snapGeo: v })} />
+            <Toggle label="Alinhar com objetos" checked={s.snapObjects} onChange={(v) => updateSettings({ snapObjects: v })} />
           </Section>
           <Section title="Construção">
             <Row>
@@ -166,6 +188,32 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
               <Field label="Altura de porta (padrão)">
                 <Num value={s.doorHeight} onChange={(v) => updateSettings({ doorHeight: v })} step={0.05} min={1.8} max={3} decimals={2} suffix="m" />
               </Field>
+            </Row>
+            <Row>
+              <Field label="Porta interna (largura)">
+                <Num value={s.doorW} onChange={(v) => updateSettings({ doorW: v })} step={0.05} min={0.6} max={1.5} decimals={2} suffix="m" />
+              </Field>
+              <Field label="Porta de entrada (largura)">
+                <Num value={s.doorEntryW} onChange={(v) => updateSettings({ doorEntryW: v })} step={0.05} min={0.7} max={1.5} decimals={2} suffix="m" />
+              </Field>
+            </Row>
+            <Row>
+              <Field label="Janela (largura)">
+                <Num value={s.winW} onChange={(v) => updateSettings({ winW: v })} step={0.05} min={0.4} max={4} decimals={2} suffix="m" />
+              </Field>
+              <Field label="Janela (altura)">
+                <Num value={s.winH} onChange={(v) => updateSettings({ winH: v })} step={0.05} min={0.3} max={2.5} decimals={2} suffix="m" />
+              </Field>
+            </Row>
+            <Field label="Janela (peitoril)">
+              <Num value={s.winSill} onChange={(v) => updateSettings({ winSill: v })} step={0.05} min={0} max={2} decimals={2} suffix="m" />
+            </Field>
+            <Row>
+              {(['external', 'internal', 'partition'] as const).map((k) => (
+                <Field key={k} label={k === 'external' ? 'Espessura externa' : k === 'internal' ? 'Espessura interna' : 'Divisória'}>
+                  <Num value={s.thickness[k]} onChange={(v) => updateSettings({ thickness: { ...s.thickness, [k]: v } })} step={0.01} min={0.03} max={0.6} decimals={3} suffix="m" />
+                </Field>
+              ))}
             </Row>
             <Toggle label="Rodapés" checked={s.baseboard} onChange={(v) => updateSettings({ baseboard: v })} />
             <Toggle label="Laje sob o apartamento" checked={s.floorSlab} onChange={(v) => updateSettings({ floorSlab: v })} />
@@ -444,6 +492,51 @@ function TutorialModal({ onClose }: { onClose: () => void }) {
         {STEPS.map((_, k) => (
           <span key={k} className={`h-1 flex-1 rounded ${k <= i ? 'bg-[var(--accent)]' : 'bg-white/10'}`} />
         ))}
+      </div>
+    </Modal>
+  )
+}
+
+// ------------------------------------------------------------------ validação geométrica
+function ValidationModal({ onClose }: { onClose: () => void }) {
+  const doc = useStore((s) => s.doc)
+  const issues = useMemo(() => validateDoc(doc), [doc])
+  const groups: Array<{ level: Issue['level']; title: string; color: string }> = [
+    { level: 'error', title: 'Erros', color: 'text-red-300 border-red-400/30 bg-red-500/10' },
+    { level: 'warn', title: 'Alertas', color: 'text-amber-200 border-amber-400/30 bg-amber-500/10' },
+    { level: 'info', title: 'Informações', color: 'text-sky-200 border-sky-400/25 bg-sky-500/10' },
+  ]
+  const go = (ids: string[]) => {
+    const S = useStore.getState()
+    const valid = ids.filter((i) => S.doc.walls[i] || S.doc.openings[i] || S.doc.rooms[i] || S.doc.items[i] || S.doc.dims?.[i])
+    if (valid.length) S.select(valid)
+    S.set({ modal: null })
+  }
+  return (
+    <Modal title="Validação geométrica" onClose={onClose} width={640} footer={<><button className="btn" onClick={() => detectRooms()}>Detectar ambientes</button><button className="btn btn-primary" onClick={onClose}>Fechar</button></>}>
+      <div data-testid="validation-modal" className="space-y-4">
+        {groups.map((g) => {
+          const list = issues.filter((i) => i.level === g.level)
+          return (
+            <div key={g.level}>
+              <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider text-white/60">
+                {g.title} ({list.length})
+              </div>
+              {list.length === 0 ? (
+                <div className="rounded-lg border border-white/10 px-3 py-2 text-[12.5px] text-white/45">Nenhum item.</div>
+              ) : (
+                <div className="space-y-1.5">
+                  {list.map((i, k) => (
+                    <button key={k} onClick={() => go(i.ids)} className={`block w-full rounded-lg border px-3 py-2 text-left text-[12.5px] transition hover:brightness-125 ${g.color}`} data-code={i.code}>
+                      {i.text}
+                      {i.ids.length > 0 && <span className="ml-2 text-[11px] opacity-60">clique para selecionar</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
       </div>
     </Modal>
   )

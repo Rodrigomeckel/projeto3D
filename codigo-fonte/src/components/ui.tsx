@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { MATERIAL_CATEGORIES, MATERIALS, getMaterialDef, swatchColor, type MatCategory } from '../materials/library'
 import type { MatRef } from '../types'
+import { useStore } from '../store/useStore'
 
 // ---------------------------------------------------------------- campo numérico
 export function Num({
@@ -18,21 +19,38 @@ export function Num({
   decimals?: number
   disabled?: boolean
 }) {
+  // medidas lineares seguem a unidade do projeto (m ou cm) e a precisão configurada
+  const cfg = useStore((s) => s.doc.settings)
+  const isLen = (suffix === 'm' || suffix === 'cm') && (scale === 1 || scale === 100)
+  const origScale = scale
+  if (isLen) {
+    const cm = cfg.unit === 'cm'
+    scale = cm ? 100 : 1
+    decimals = cm ? 1 : Math.max(2, cfg.precision ?? 2)
+    suffix = cm ? 'cm' : 'm'
+  }
+  // min/max/step são dados na unidade de exibição original: convertemos para metros
+  const minM = min === undefined ? undefined : min / origScale
+  const maxM = max === undefined ? undefined : max / origScale
+  const stepD = isLen ? (step / origScale) * scale : step
   const fmt = (v: number) => String(Number((v * scale).toFixed(decimals))).replace('.', ',')
   const [txt, setTxt] = useState(fmt(value))
   const focus = useRef(false)
   useEffect(() => {
     if (!focus.current) setTxt(fmt(value))
   }, [value, scale, decimals]) // eslint-disable-line react-hooks/exhaustive-deps
+  const clampM = (v: number) => {
+    if (minM !== undefined) v = Math.max(minM, v)
+    if (maxM !== undefined) v = Math.min(maxM, v)
+    return v
+  }
   const commit = () => {
     const n = parseFloat(txt.replace(',', '.'))
     if (!isFinite(n)) {
       setTxt(fmt(value))
       return
     }
-    let v = n / scale
-    if (min !== undefined) v = Math.max(min, v)
-    if (max !== undefined) v = Math.min(max, v)
+    const v = clampM(n / scale)
     if (Math.abs(v - value) > 1e-9) onChange(v)
     setTxt(fmt(v))
   }
@@ -60,11 +78,9 @@ export function Num({
           } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault()
             const n = parseFloat(txt.replace(',', '.')) || 0
-            const nv = n + (e.key === 'ArrowUp' ? step : -step) * (e.shiftKey ? 10 : 1)
-            setTxt(String(Number(nv.toFixed(decimals))).replace('.', ','))
-            let v = nv / scale
-            if (min !== undefined) v = Math.max(min, v)
-            if (max !== undefined) v = Math.min(max, v)
+            const nv = n + (e.key === 'ArrowUp' ? stepD : -stepD) * (e.shiftKey ? 10 : 1)
+            const v = clampM(nv / scale)
+            setTxt(fmt(v))
             onChange(v)
           }
         }}

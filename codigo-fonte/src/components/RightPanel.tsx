@@ -7,7 +7,9 @@ import {
 import { CATALOG_BY_ID, OPENING_STYLE_BY_ID } from '../furniture/catalog'
 import { ROOM_TYPES, WALL_KIND_LABEL } from '../store/defaults'
 import type { Item, Opening, Room, RoomType, Wall, WallKind } from '../types'
-import { fmtArea, fmtM, roomArea, wallLength, round } from '../utils/geometry'
+import { fmtArea, fmtM, roomArea, roomPerimeter, wallLength, round } from '../utils/geometry'
+import { fmtLen } from '../utils/units'
+import { polyBBox, roomPoly } from '../utils/poly'
 import { sceneApi } from '../scene/sceneApi'
 
 export function RightPanel() {
@@ -37,6 +39,7 @@ export function RightPanel() {
         {id && kind === 'opening' && <OpeningForm o={doc.openings[id]} />}
         {id && kind === 'room' && <RoomForm room={doc.rooms[id]} />}
         {id && kind === 'item' && <ItemForm item={doc.items[id]} />}
+        {id && kind === 'dim' && <DimForm dim={doc.dims[id]} />}
       </div>
     </aside>
   )
@@ -178,6 +181,18 @@ function WallForm({ wall }: { wall?: Wall }) {
           <Field label="Altura">
             <Num value={wall.height} scale={100} step={5} min={50} max={600} decimals={0} suffix="cm" onChange={(v) => updateWall(wall.id, { height: v })} />
           </Field>
+          <Field label="Ângulo (0° = leste)">
+            <Num
+              value={Math.round(((Math.atan2(wall.b.y - wall.a.y, wall.b.x - wall.a.x) * 180) / Math.PI + 360) * 100) / 100 % 360}
+              step={15}
+              decimals={2}
+              suffix="°"
+              onChange={(deg) => {
+                const r = (deg * Math.PI) / 180
+                moveWallEndpoint(wall.id, 'b', { x: round(wall.a.x + Math.cos(r) * L), y: round(wall.a.y + Math.sin(r) * L) }, { key: `wang${wall.id}` })
+              }}
+            />
+          </Field>
           <Field label="Tipo">
             <select className="select" value={wall.kind} onChange={(e) => setWallThicknessKind(wall.id, e.target.value as WallKind)}>
               <option value="external">Externa</option>
@@ -190,16 +205,16 @@ function WallForm({ wall }: { wall?: Wall }) {
       <Section title="Posição (eixo da parede)">
         <Row cols={4}>
           <Field label="X início">
-            <Num value={wall.a.x} onChange={(v) => moveWallEndpoint(wall.id, 'a', { x: round(v), y: wall.a.y }, { key: `wa${wall.id}` })} step={0.1} decimals={2} />
+            <Num suffix="m" value={wall.a.x} onChange={(v) => moveWallEndpoint(wall.id, 'a', { x: round(v), y: wall.a.y }, { key: `wa${wall.id}` })} step={0.1} decimals={2} />
           </Field>
           <Field label="Y início">
-            <Num value={wall.a.y} onChange={(v) => moveWallEndpoint(wall.id, 'a', { x: wall.a.x, y: round(v) }, { key: `wa${wall.id}` })} step={0.1} decimals={2} />
+            <Num suffix="m" value={wall.a.y} onChange={(v) => moveWallEndpoint(wall.id, 'a', { x: wall.a.x, y: round(v) }, { key: `wa${wall.id}` })} step={0.1} decimals={2} />
           </Field>
           <Field label="X fim">
-            <Num value={wall.b.x} onChange={(v) => moveWallEndpoint(wall.id, 'b', { x: round(v), y: wall.b.y }, { key: `wb${wall.id}` })} step={0.1} decimals={2} />
+            <Num suffix="m" value={wall.b.x} onChange={(v) => moveWallEndpoint(wall.id, 'b', { x: round(v), y: wall.b.y }, { key: `wb${wall.id}` })} step={0.1} decimals={2} />
           </Field>
           <Field label="Y fim">
-            <Num value={wall.b.y} onChange={(v) => moveWallEndpoint(wall.id, 'b', { x: wall.b.x, y: round(v) }, { key: `wb${wall.id}` })} step={0.1} decimals={2} />
+            <Num suffix="m" value={wall.b.y} onChange={(v) => moveWallEndpoint(wall.id, 'b', { x: wall.b.x, y: round(v) }, { key: `wb${wall.id}` })} step={0.1} decimals={2} />
           </Field>
         </Row>
       </Section>
@@ -242,8 +257,14 @@ function OpeningForm({ o }: { o?: Opening }) {
               <Num value={o.sill} scale={100} step={5} min={0} max={250} decimals={0} suffix="cm" onChange={(v) => updateOpening(o.id, { sill: v })} />
             </Field>
           )}
-          <Field label="Posição na parede">
-            <Num value={o.offset} scale={100} step={5} decimals={0} suffix="cm" onChange={(v) => updateOpening(o.id, { offset: v })} />
+          <Field label="Distância até o início da parede">
+            <Num value={o.offset - o.width / 2} scale={100} step={5} decimals={0} suffix="cm" onChange={(v) => updateOpening(o.id, { offset: v + o.width / 2 })} />
+          </Field>
+          <Field label="Distância até o fim da parede">
+            <div className="input !bg-transparent text-right text-white/70">{fmtLen(Math.max(0, (wall ? wallLength(wall) : 0) - o.offset - o.width / 2))}</div>
+          </Field>
+          <Field label="Espessura da folha/batente">
+            <Num value={o.leaf ?? 0.04} scale={100} step={0.5} min={1} max={15} decimals={1} suffix="cm" onChange={(v) => updateOpening(o.id, { leaf: v })} />
           </Field>
         </Row>
       </Section>
@@ -265,6 +286,9 @@ function OpeningForm({ o }: { o?: Opening }) {
               </select>
             </Field>
           </Row>
+          <button className="btn mb-2 w-full justify-center" data-testid="toggle-door" onClick={() => updateOpening(o.id, { openAngle: o.openAngle > 1 ? 0 : 90 })}>
+            {o.openAngle > 1 ? 'Fechar' : 'Abrir'} {isDoor ? 'porta' : 'janela'} no 3D
+          </button>
           <Slider label="Ângulo de abertura (3D)" min={0} max={90} step={1} value={o.openAngle} onChange={(v) => updateOpening(o.id, { openAngle: v })} fmt={(v) => `${v}°`} />
         </Section>
       )}
@@ -303,18 +327,30 @@ function RoomForm({ room }: { room?: Room }) {
         </Row>
       </Section>
       <Section title="Medidas da área livre">
+        {room.poly && (
+          <div className="mb-2 rounded-lg border border-white/10 p-2 text-[12px] text-white/70" data-testid="room-poly-info">
+            Forma livre · {room.poly.length} vértices<br />
+            Área {fmtArea(roomArea(room))} · Perímetro {fmtLen(roomPerimeter(room))}<br />
+            Caixa envolvente {fmtLen(polyBBox(roomPoly(room)).w)} × {fmtLen(polyBBox(roomPoly(room)).d)}
+          </div>
+        )}
         <Row>
+          {!room.poly && (<>
           <Field label="Comprimento (X)">
             <Num value={room.w} scale={100} step={5} min={50} decimals={0} suffix="cm" onChange={(v) => resizeRoom(room.id, round(v), room.d)} />
           </Field>
           <Field label="Largura (Y)">
             <Num value={room.d} scale={100} step={5} min={50} decimals={0} suffix="cm" onChange={(v) => resizeRoom(room.id, room.w, round(v))} />
           </Field>
+          </>)}
           <Field label="Pé-direito">
             <Num value={room.ceilingHeight} scale={100} step={5} min={200} max={500} decimals={0} suffix="cm" onChange={(v) => updateRoom(room.id, { ceilingHeight: v })} />
           </Field>
           <Field label="Área">
             <div className="input !bg-transparent text-right text-white/70">{fmtArea(roomArea(room))}</div>
+          </Field>
+          <Field label="Perímetro">
+            <div className="input !bg-transparent text-right text-white/70">{fmtLen(roomPerimeter(room))}</div>
           </Field>
         </Row>
         <p className="text-[11px] text-[var(--muted)]">Alterar as medidas move as paredes que cercam o ambiente (a face direita e a inferior).</p>
@@ -423,6 +459,28 @@ function Header({ title, sub }: { title: string; sub?: string }) {
     <div>
       <div className="text-[15px] font-semibold">{title}</div>
       {sub && <div className="text-[11.5px] text-[var(--muted)]">{sub}</div>}
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ cota manual
+function DimForm({ dim }: { dim?: import('../types').Dim }) {
+  if (!dim) return null
+  const L = Math.hypot(dim.b.x - dim.a.x, dim.b.y - dim.a.y)
+  const up = (p: Partial<import('../types').Dim>) => useStore.getState().mutate((d) => ({ ...d, dims: { ...d.dims, [dim.id]: { ...d.dims[dim.id], ...p } } }), { key: 'dim' + dim.id })
+  return (
+    <div>
+      <Header title="Cota" sub={fmtLen(L)} />
+      <Section title="Medida">
+        <Row>
+          <Field label="Distância">
+            <div className="input !bg-transparent text-right text-white/70">{fmtLen(L)}</div>
+          </Field>
+          <Field label="Afastamento da linha">
+            <Num value={dim.offset} scale={100} step={5} decimals={0} suffix="cm" onChange={(v) => up({ offset: v })} />
+          </Field>
+        </Row>
+      </Section>
     </div>
   )
 }
