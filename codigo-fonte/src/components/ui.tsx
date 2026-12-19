@@ -1,0 +1,227 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import { MATERIAL_CATEGORIES, MATERIALS, getMaterialDef, swatchColor, type MatCategory } from '../materials/library'
+import type { MatRef } from '../types'
+
+// ---------------------------------------------------------------- campo numérico
+export function Num({
+  value, onChange, scale = 1, step = 1, min, max, suffix, decimals = 1, disabled,
+}: {
+  value: number
+  onChange: (v: number) => void
+  /** exibido = value * scale (ex.: metros → cm: scale 100) */
+  scale?: number
+  step?: number
+  min?: number
+  max?: number
+  suffix?: string
+  decimals?: number
+  disabled?: boolean
+}) {
+  const fmt = (v: number) => String(Number((v * scale).toFixed(decimals))).replace('.', ',')
+  const [txt, setTxt] = useState(fmt(value))
+  const focus = useRef(false)
+  useEffect(() => {
+    if (!focus.current) setTxt(fmt(value))
+  }, [value, scale, decimals]) // eslint-disable-line react-hooks/exhaustive-deps
+  const commit = () => {
+    const n = parseFloat(txt.replace(',', '.'))
+    if (!isFinite(n)) {
+      setTxt(fmt(value))
+      return
+    }
+    let v = n / scale
+    if (min !== undefined) v = Math.max(min, v)
+    if (max !== undefined) v = Math.min(max, v)
+    if (Math.abs(v - value) > 1e-9) onChange(v)
+    setTxt(fmt(v))
+  }
+  return (
+    <div className="relative">
+      <input
+        className={`input text-right tabular-nums ${suffix && suffix.length > 3 ? "pr-12" : "pr-8"}`}
+        value={txt}
+        disabled={disabled}
+        inputMode="decimal"
+        onFocus={(e) => {
+          focus.current = true
+          e.target.select()
+        }}
+        onChange={(e) => setTxt(e.target.value)}
+        onBlur={() => {
+          focus.current = false
+          commit()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          else if (e.key === 'Escape') {
+            setTxt(fmt(value))
+            ;(e.target as HTMLInputElement).blur()
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault()
+            const n = parseFloat(txt.replace(',', '.')) || 0
+            const nv = n + (e.key === 'ArrowUp' ? step : -step) * (e.shiftKey ? 10 : 1)
+            setTxt(String(Number(nv.toFixed(decimals))).replace('.', ','))
+            let v = nv / scale
+            if (min !== undefined) v = Math.max(min, v)
+            if (max !== undefined) v = Math.min(max, v)
+            onChange(v)
+          }
+        }}
+      />
+      {suffix && <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10.5px] text-white/40">{suffix}</span>}
+    </div>
+  )
+}
+
+export function Field({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <label className="label">{label}</label>
+      {children}
+    </div>
+  )
+}
+
+export function Row({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 3 | 4 }) {
+  return <div className={`grid gap-2 ${cols === 2 ? 'grid-cols-2' : cols === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>{children}</div>
+}
+
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="section-title">{title}</div>
+      <div className="space-y-2">{children}</div>
+    </div>
+  )
+}
+
+export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 py-0.5">
+      <span>{label}</span>
+      <span className={`relative h-5 w-9 rounded-full transition ${checked ? 'bg-[var(--accent)]' : 'bg-[#2c3445]'}`} onClick={() => onChange(!checked)}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${checked ? 'left-[18px]' : 'left-0.5'}`} />
+      </span>
+    </label>
+  )
+}
+
+export function Slider({ value, min, max, step, onChange, label, fmt }: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; label: string; fmt?: (v: number) => string }) {
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-[11px] text-[var(--muted)]">
+        <span>{label}</span>
+        <span className="tabular-nums text-white/80">{fmt ? fmt(value) : value}</span>
+      </div>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(parseFloat(e.target.value))} />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- seletor de materiais
+export function MaterialSelect({ value, onChange, categories }: { value: MatRef; onChange: (m: MatRef) => void; categories?: MatCategory[] }) {
+  const def = getMaterialDef(value.id)
+  const cats = categories ?? MATERIAL_CATEGORIES
+  const inList = cats.includes(def.category)
+  const cat = inList ? def.category : cats[0]
+  const options = MATERIALS.filter((m) => m.category === cat)
+  return (
+    <div className="space-y-1.5">
+      <div className="grid grid-cols-2 gap-1.5">
+        <div>
+          <label className="label">Material</label>
+          <select
+            className="select"
+            value={cat}
+            onChange={(e) => {
+              const first = MATERIALS.find((m) => m.category === e.target.value)
+              if (first) onChange({ id: first.id })
+            }}
+          >
+            {cats.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label">Textura / acabamento</label>
+          <select className="select" value={value.id} onChange={(e) => onChange({ id: e.target.value })}>
+            {options.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="grid grid-cols-[28px_1fr] items-center gap-2">
+        <span className="h-7 w-7 rounded-md border border-white/15" style={{ background: swatchColor(value.id, value.color) }} />
+        <div className="grid grid-cols-[1fr_auto] items-center gap-1.5">
+          <input
+            type="color"
+            value={(value.color ?? (def.color.toLowerCase() === '#ffffff' ? swatchColor(value.id) : def.color)).slice(0, 7)}
+            onChange={(e) => onChange({ ...value, color: e.target.value })}
+            title="Cor (tinge o material)"
+          />
+          {value.color && (
+            <button className="btn px-2 py-1 text-[11px]" onClick={() => onChange({ id: value.id })}>
+              Original
+            </button>
+          )}
+        </div>
+      </div>
+      {def.category !== 'Vidro' && (
+        <div className="grid grid-cols-2 gap-2">
+          <Slider label="Rugosidade" min={0} max={1} step={0.02} value={value.roughness ?? def.roughness} onChange={(v) => onChange({ ...value, roughness: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
+          <Slider label="Metálico" min={0} max={1} step={0.02} value={value.metalness ?? def.metalness} onChange={(v) => onChange({ ...value, metalness: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- modal
+export function Modal({ title, onClose, children, width = 720, footer }: { title: string; onClose: () => void; children: ReactNode; width?: number; footer?: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--panel)] shadow-2xl" style={{ maxWidth: width }}>
+        <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3">
+          <h2 className="text-[15px] font-semibold">{title}</h2>
+          <button className="btn-icon" onClick={onClose} aria-label="Fechar">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto p-4">{children}</div>
+        {footer && <div className="flex justify-end gap-2 border-t border-[var(--line)] px-4 py-3">{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+export function Confirm({ title, text, confirmLabel = 'Excluir', onConfirm, onCancel }: { title: string; text: string; confirmLabel?: string; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Modal
+      title={title}
+      width={420}
+      onClose={onCancel}
+      footer={
+        <>
+          <button className="btn" onClick={onCancel}>
+            Cancelar
+          </button>
+          <button className="btn btn-danger" onClick={onConfirm} autoFocus>
+            {confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <p className="leading-relaxed text-white/80">{text}</p>
+    </Modal>
+  )
+}

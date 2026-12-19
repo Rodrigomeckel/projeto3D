@@ -1,0 +1,232 @@
+import { useState } from 'react'
+import { Camera, Eye, EyeOff, Footprints, Grid3x3, Home, Layers, Move3d, Ruler, Square } from 'lucide-react'
+import { useStore } from '../store/useStore'
+import { PlanEditor } from '../floorplan/PlanEditor'
+import { Scene3D } from '../scene/Scene3D'
+import { screenToPlane } from '../scene/sceneApi'
+import { placeItem } from '../scene/interaction'
+import { setMode } from '../store/ui'
+import { Slider } from './ui'
+import { exportPNG } from '../export/exporters'
+
+export function Viewport() {
+  const layout = useStore((s) => s.layout)
+  const mode = useStore((s) => s.mode)
+  const webglError = useStore((s) => s.webglError)
+  const showPlan = (mode === 'edit' || mode === 'maquete') && (layout === 'plan' || layout === 'split')
+  const show3d = !(mode === 'edit' || mode === 'maquete') || layout === '3d' || layout === 'split'
+  const split = showPlan && show3d
+  const [key, setKey] = useState(0)
+
+  const onDrop3d = (e: React.DragEvent) => {
+    const id = e.dataTransfer.getData('application/x-sa3d-item')
+    if (!id) return
+    e.preventDefault()
+    const p = screenToPlane(e.clientX, e.clientY, 0)
+    if (p) placeItem(id, p.x, p.z)
+  }
+
+  return (
+    <div className="relative flex min-w-0 flex-1">
+      {showPlan && (
+        <div className={`relative min-w-0 ${split ? 'w-[46%] border-r border-[var(--line)]' : 'flex-1'}`}>
+          <PlanEditor />
+        </div>
+      )}
+      <div
+        className={`relative min-w-0 ${show3d ? (split ? 'flex-1' : 'flex-1') : 'hidden'}`}
+        onDragOver={(e) => e.dataTransfer.types.includes('application/x-sa3d-item') && e.preventDefault()}
+        onDrop={onDrop3d}
+      >
+        {webglError ? (
+          <div className="grid h-full place-items-center p-6 text-center">
+            <div className="max-w-sm space-y-3">
+              <p className="text-[14px] font-medium">Não foi possível exibir o 3D</p>
+              <p className="text-[var(--muted)]">{webglError}</p>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  useStore.getState().set({ webglError: null })
+                  setKey((k) => k + 1)
+                }}
+              >
+                Tentar novamente
+              </button>
+              <p className="text-[11px] text-[var(--muted)]">Dica: verifique se a aceleração de hardware está ativada no navegador. A planta 2D continua funcionando.</p>
+            </div>
+          </div>
+        ) : (
+          <WebGLGuard key={key}>
+            <Scene3D />
+          </WebGLGuard>
+        )}
+        {show3d && <Overlay3D />}
+      </div>
+    </div>
+  )
+}
+
+function WebGLGuard({ children }: { children: React.ReactNode }) {
+  const ok = (() => {
+    try {
+      const c = document.createElement('canvas')
+      return !!(c.getContext('webgl2') || c.getContext('webgl'))
+    } catch {
+      return false
+    }
+  })()
+  if (!ok)
+    return (
+      <div className="grid h-full place-items-center p-6 text-center">
+        <div className="max-w-sm space-y-2">
+          <p className="text-[14px] font-medium">WebGL indisponível</p>
+          <p className="text-[var(--muted)]">Seu navegador ou dispositivo não permite gráficos 3D acelerados. Ative a aceleração de hardware ou use um navegador atualizado (Chrome, Edge, Firefox). O editor de planta 2D continua disponível.</p>
+        </div>
+      </div>
+    )
+  return <>{children}</>
+}
+
+function Overlay3D() {
+  const mode = useStore((s) => s.mode)
+  const send = useStore((s) => s.sendCamera)
+  const set = useStore((s) => s.set)
+  const ceilingOverride = useStore((s) => s.ceilingOverride)
+  const showGrid = useStore((s) => s.showGrid)
+  const walk = useStore((s) => s.walk)
+  const locked = useStore((s) => s.walkLocked)
+  const name = useStore((s) => s.doc.name)
+  const showCeil = ceilingOverride !== null ? ceilingOverride : mode === 'walk' || mode === 'render' || mode === 'presentation'
+
+  if (mode === 'walk')
+    return (
+      <>
+        {!locked && (
+          <div className="absolute inset-0 grid place-items-center bg-black/45 backdrop-blur-[2px]">
+            <div className="card max-w-sm space-y-3 p-5 text-center">
+              <Footprints className="mx-auto text-[var(--accent)]" />
+              <p className="text-[15px] font-semibold">Passeio virtual</p>
+              <p className="text-[12.5px] leading-relaxed text-white/70">
+                Use <span className="kbd">W</span> <span className="kbd">A</span> <span className="kbd">S</span> <span className="kbd">D</span> para andar, o <b>mouse</b> para olhar e <span className="kbd">Shift</span> para correr. <span className="kbd">Esc</span> libera o mouse.
+              </p>
+              <button id="walk-start" className="btn btn-primary mx-auto">
+                Clique para entrar
+              </button>
+              <button className="btn mx-auto" onClick={() => setMode('edit')}>
+                Voltar à edição
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-5 rounded-xl border border-[var(--line)] bg-[var(--panel)]/90 px-4 py-2.5 backdrop-blur">
+          <div className="w-36">
+            <Slider label="Velocidade" min={0.5} max={5} step={0.1} value={walk.speed} onChange={(v) => set({ walk: { ...walk, speed: v } })} fmt={(v) => `${v.toFixed(1)} m/s`} />
+          </div>
+          <div className="w-36">
+            <Slider label="Altura dos olhos" min={0.4} max={2.2} step={0.05} value={walk.eye} onChange={(v) => set({ walk: { ...walk, eye: v } })} fmt={(v) => `${v.toFixed(2)} m`} />
+          </div>
+          <button className="btn" onClick={() => setMode('edit')}>
+            Sair
+          </button>
+        </div>
+        {locked && <div className="pointer-events-none absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80 shadow" />}
+      </>
+    )
+
+  if (mode === 'presentation' || mode === 'render')
+    return (
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute left-5 top-4 rounded-lg bg-black/35 px-4 py-2 backdrop-blur">
+          <div className="text-[18px] font-semibold tracking-wide">{name}</div>
+          <div className="text-[10.5px] uppercase tracking-[0.2em] text-white/60">{mode === 'presentation' ? 'Apresentação' : 'Renderização'}</div>
+        </div>
+        <div className="pointer-events-auto absolute right-4 top-4 flex gap-1.5">
+          <button className="btn" onClick={() => send('facade')}>
+            <Home size={14} /> Fachada
+          </button>
+          <button className="btn" onClick={() => send('interior')}>
+            Interior
+          </button>
+          <button className="btn" onClick={() => send('iso')}>
+            Isométrica
+          </button>
+          <button className="btn" onClick={() => exportPNG(name, 2)}>
+            <Camera size={14} /> PNG
+          </button>
+          <button className="btn btn-primary" onClick={() => setMode('edit')}>
+            Sair
+          </button>
+        </div>
+      </div>
+    )
+
+  return (
+    <>
+      <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+        <span className="rounded-md bg-black/40 px-2 py-1 text-[11px] uppercase tracking-wider text-white/60">Visualização 3D</span>
+        <ViewBtn title="Vista superior (T)" onClick={() => send('top')}>
+          Superior
+        </ViewBtn>
+        <ViewBtn title="Perspectiva isométrica (I)" onClick={() => send('iso')}>
+          Isométrica
+        </ViewBtn>
+        <ViewBtn title="Frontal" onClick={() => send('front')}>
+          Frontal
+        </ViewBtn>
+        <ViewBtn title="Lateral" onClick={() => send('side')}>
+          Lateral
+        </ViewBtn>
+        <ViewBtn title="Fachada" onClick={() => send('facade')}>
+          Fachada
+        </ViewBtn>
+        <ViewBtn title="Interior" onClick={() => send('interior')}>
+          Interior
+        </ViewBtn>
+      </div>
+      <div className="absolute bottom-3 right-3 flex flex-col gap-1.5">
+        <button className={`btn-icon ${showCeil ? 'active' : ''}`} title={showCeil ? 'Ocultar teto (C)' : 'Mostrar teto (C)'} onClick={() => set({ ceilingOverride: !showCeil })}>
+          {showCeil ? <Layers size={15} /> : <EyeOff size={15} />}
+        </button>
+        <button className={`btn-icon ${showGrid ? 'active' : ''}`} title="Grade (G)" onClick={() => set({ showGrid: !showGrid })}>
+          <Grid3x3 size={15} />
+        </button>
+        <button className="btn-icon" title="Enquadrar (F)" onClick={() => send('fit')}>
+          <Move3d size={15} />
+        </button>
+      </div>
+      <Hints />
+    </>
+  )
+}
+
+function Hints() {
+  const tool = useStore((s) => s.tool)
+  const place = useStore((s) => s.placeId)
+  const text: Record<string, string> = {
+    select: 'Clique para selecionar · arraste móveis para movê-los · botão direito: mover a câmera · scroll: zoom',
+    paint: 'Pincel: clique em paredes, pisos ou móveis para aplicar o acabamento',
+    erase: 'Borracha: clique em um elemento para apagá-lo',
+    door: 'Clique em uma parede para inserir a porta',
+    window: 'Clique em uma parede para inserir a janela',
+    place: place ? 'Clique no piso para posicionar o objeto (Esc cancela)' : '',
+    wall: 'Desenhe as paredes na planta 2D',
+    room: 'Desenhe o ambiente na planta 2D',
+  }
+  return (
+    <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-md bg-black/45 px-2.5 py-1.5 text-[11px] text-white/75">
+      <Ruler size={12} />
+      {text[tool]}
+    </div>
+  )
+}
+
+function ViewBtn({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title: string }) {
+  return (
+    <button className="rounded-md border border-[var(--line)] bg-[rgba(20,24,33,.85)] px-2 py-1 text-[11px] hover:border-[var(--accent)]" title={title} onClick={onClick}>
+      {children}
+    </button>
+  )
+}
+
+void Square
+void Eye

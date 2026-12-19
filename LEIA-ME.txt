@@ -1,0 +1,11 @@
+STUDIO ARCH 3D
+==============
+COMO USAR: descompacte o zip e de dois cliques em index.html (Chrome/Edge/Firefox).
+Nao precisa instalar nada nem ter internet. Tambem funciona com o Live Server do VS Code.
+
+CUIDADOS
+- Os projetos ficam salvos no navegador (IndexedDB), ligados ao endereco/pasta do arquivo. Abra sempre o index.html do mesmo lugar.
+- Limpar dados do navegador apaga os projetos: use Exportar > Projeto (.json) como backup.
+- Precisa de aceleracao de hardware (WebGL) ativada.
+
+Codigo-fonte em codigo-fonte/ (npm install, npm run dev, npm run build).

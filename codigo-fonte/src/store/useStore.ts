@@ -1,0 +1,239 @@
+import { create } from 'zustand'
+import type { EntityKind, MatRef, ProjectDoc, RoomType } from '../types'
+import { newDoc } from './defaults'
+
+export type Tool = 'select' | 'wall' | 'room' | 'door' | 'window' | 'erase' | 'place' | 'paint'
+export type ViewMode = 'edit' | 'maquete' | 'presentation' | 'render' | 'walk'
+export type Layout = 'plan' | '3d' | 'split'
+export type SidebarTab =
+  | 'construction'
+  | 'walls'
+  | 'doors'
+  | 'windows'
+  | 'floors'
+  | 'ceilings'
+  | 'furniture'
+  | 'kitchen'
+  | 'bathroom'
+  | 'lighting'
+  | 'decor'
+  | 'materials'
+export type ModalName = 'projects' | 'settings' | 'calculator' | 'export' | 'tutorial' | 'shortcuts' | 'about' | null
+export type CameraCmdName = 'top' | 'iso' | 'front' | 'side' | 'facade' | 'interior' | 'view' | 'fit'
+export interface CameraCmd {
+  name: CameraCmdName
+  id?: string
+  ts: number
+}
+export interface Toast {
+  id: number
+  kind: 'info' | 'error' | 'success'
+  text: string
+}
+export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'error'
+export type MatTarget = 'A' | 'B' | 'both'
+
+interface Store {
+  // ----- documento e histórico -----
+  doc: ProjectDoc
+  past: ProjectDoc[]
+  future: ProjectDoc[]
+  lastKey: string | null
+  lastTs: number
+  dirty: boolean
+  saveStatus: SaveStatus
+  lastSavedAt: number | null
+
+  // ----- UI -----
+  tool: Tool
+  wallKind: 'external' | 'internal' | 'partition'
+  doorStyle: string
+  windowStyle: string
+  placeId: string | null
+  roomType: RoomType
+  brush: MatRef | null
+  brushWallSide: MatTarget
+  selection: string[]
+  layout: Layout
+  mode: ViewMode
+  tab: SidebarTab
+  ceilingOverride: boolean | null
+  showGrid: boolean
+  showDims: boolean
+  walk: { speed: number; eye: number }
+  modal: ModalName
+  cameraCmd: CameraCmd | null
+  dragging: boolean
+  toasts: Toast[]
+  leftOpen: boolean
+  rightOpen: boolean
+  tutorialStep: number
+  webglError: string | null
+  hint: string
+  walkLocked: boolean
+  customModelsVersion: number
+
+  // ----- ações básicas -----
+  setDoc: (doc: ProjectDoc, opts?: { resetHistory?: boolean }) => void
+  mutate: (fn: (d: ProjectDoc) => ProjectDoc, opts?: { key?: string; transient?: boolean }) => void
+  checkpoint: () => void
+  endGesture: () => void
+  undo: () => void
+  redo: () => void
+  set: (p: Partial<Store>) => void
+  select: (ids: string[], additive?: boolean) => void
+  toast: (text: string, kind?: Toast['kind']) => void
+  sendCamera: (name: CameraCmdName, id?: string) => void
+  markSaved: (t: number) => void
+}
+
+let toastId = 1
+
+export const useStore = create<Store>()((set, get) => ({
+  doc: newDoc(),
+  past: [],
+  future: [],
+  lastKey: null,
+  lastTs: 0,
+  dirty: false,
+  saveStatus: 'saved',
+  lastSavedAt: null,
+
+  tool: 'select',
+  wallKind: 'internal',
+  doorStyle: 'door-80',
+  windowStyle: 'win-120',
+  placeId: null,
+  roomType: 'sala',
+  brush: null,
+  brushWallSide: 'both',
+  selection: [],
+  layout: 'split',
+  mode: 'edit',
+  tab: 'construction',
+  ceilingOverride: null,
+  showGrid: true,
+  showDims: true,
+  walk: { speed: 1.5, eye: 1.65 },
+  modal: null,
+  cameraCmd: null,
+  dragging: false,
+  toasts: [],
+  leftOpen: true,
+  rightOpen: true,
+  tutorialStep: 0,
+  webglError: null,
+  hint: '',
+  walkLocked: false,
+  customModelsVersion: 0,
+
+  setDoc: (doc, opts) =>
+    set((s) => ({
+      doc,
+      past: opts?.resetHistory ? [] : s.past,
+      future: opts?.resetHistory ? [] : s.future,
+      selection: opts?.resetHistory ? [] : s.selection,
+      lastKey: null,
+      dirty: false,
+      saveStatus: 'saved',
+    })),
+
+  mutate: (fn, opts) => {
+    const s = get()
+    const next = fn(s.doc)
+    if (next === s.doc) return
+    const now = Date.now()
+    const coalesce = !!opts?.key && opts.key === s.lastKey && now - s.lastTs < 900
+    const pushHistory = !opts?.transient && !coalesce
+    set({
+      doc: next,
+      past: pushHistory ? [...s.past.slice(-119), s.doc] : s.past,
+      future: opts?.transient ? s.future : [],
+      lastKey: opts?.key ?? null,
+      lastTs: now,
+      dirty: true,
+      saveStatus: 'dirty',
+    })
+  },
+
+  checkpoint: () => {
+    const s = get()
+    set({ past: [...s.past.slice(-119), s.doc], future: [], lastKey: null })
+  },
+
+  endGesture: () => {
+    const s = get()
+    if (s.past.length && s.past[s.past.length - 1] === s.doc) set({ past: s.past.slice(0, -1) })
+  },
+
+  undo: () => {
+    const s = get()
+    if (!s.past.length) return
+    const prev = s.past[s.past.length - 1]
+    set({
+      doc: prev,
+      past: s.past.slice(0, -1),
+      future: [s.doc, ...s.future].slice(0, 120),
+      lastKey: null,
+      dirty: true,
+      saveStatus: 'dirty',
+      selection: s.selection.filter((id) => exists(prev, id)),
+    })
+  },
+
+  redo: () => {
+    const s = get()
+    if (!s.future.length) return
+    const nxt = s.future[0]
+    set({
+      doc: nxt,
+      past: [...s.past, s.doc],
+      future: s.future.slice(1),
+      lastKey: null,
+      dirty: true,
+      saveStatus: 'dirty',
+      selection: s.selection.filter((id) => exists(nxt, id)),
+    })
+  },
+
+  set: (p) => set(p as Partial<Store>),
+
+  select: (ids, additive) =>
+    set((s) => {
+      if (!additive) return { selection: ids }
+      const cur = new Set(s.selection)
+      for (const id of ids) {
+        if (cur.has(id)) cur.delete(id)
+        else cur.add(id)
+      }
+      return { selection: [...cur] }
+    }),
+
+  toast: (text, kind = 'info') => {
+    const id = toastId++
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, text }] }))
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), kind === 'error' ? 6000 : 3500)
+  },
+
+  sendCamera: (name, id) => set({ cameraCmd: { name, id, ts: Date.now() } }),
+
+  markSaved: (t) => set({ saveStatus: 'saved', dirty: false, lastSavedAt: t }),
+}))
+
+export function exists(d: ProjectDoc, id: string) {
+  return !!(d.walls[id] || d.openings[id] || d.rooms[id] || d.items[id])
+}
+
+export function entityKind(d: ProjectDoc, id: string): EntityKind | null {
+  if (d.walls[id]) return 'wall'
+  if (d.openings[id]) return 'opening'
+  if (d.rooms[id]) return 'room'
+  if (d.items[id]) return 'item'
+  return null
+}
+
+export function isCeilingVisible(): boolean {
+  const s = useStore.getState()
+  if (s.ceilingOverride !== null) return s.ceilingOverride
+  return s.mode === 'walk' || s.mode === 'render' || s.mode === 'presentation'
+}

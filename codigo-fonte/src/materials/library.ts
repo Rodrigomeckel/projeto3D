@@ -1,0 +1,151 @@
+// Biblioteca de acabamentos. As texturas são geradas proceduralmente (sem arquivos externos).
+
+export type TexKind =
+  | 'none'
+  | 'wood'
+  | 'plank'
+  | 'marble'
+  | 'granite'
+  | 'tile'
+  | 'concrete'
+  | 'burnt'
+  | 'brick'
+  | 'metal'
+  | 'linen'
+  | 'leather'
+  | 'ripple'
+
+export type MatCategory =
+  | 'Pintura'
+  | 'Madeira'
+  | 'Mármore'
+  | 'Granito'
+  | 'Porcelanato'
+  | 'Cimento e concreto'
+  | 'Metal'
+  | 'Vidro'
+  | 'Texturas diversas'
+
+export interface MaterialDef {
+  id: string
+  name: string
+  category: MatCategory
+  color: string
+  roughness: number
+  metalness: number
+  tex: TexKind
+  /** tamanho (m) que a textura cobre no mundo (paredes/pisos) */
+  tile: number
+  /** cores usadas pela textura procedural */
+  palette?: string[]
+  opacity?: number
+  transmissive?: boolean
+}
+
+const paint = (id: string, name: string, color: string, rough = 0.92): MaterialDef => ({
+  id,
+  name,
+  category: 'Pintura',
+  color,
+  roughness: rough,
+  metalness: 0,
+  tex: 'none',
+  tile: 1,
+})
+
+export const MATERIALS: MaterialDef[] = [
+  // Pintura
+  paint('paint-white', 'Branco neve', '#f4f4f1'),
+  paint('paint-offwhite', 'Off-white', '#e9e5db'),
+  paint('paint-lightgrey', 'Cinza claro', '#cdd0d2'),
+  paint('paint-graphite', 'Cinza grafite', '#45484d'),
+  paint('paint-sand', 'Areia', '#d8cab4'),
+  paint('paint-greige', 'Greige', '#bdb3a4'),
+  paint('paint-sage', 'Verde sálvia', '#9aa896'),
+  paint('paint-petrol', 'Azul petróleo', '#2f4a55'),
+  paint('paint-terracotta', 'Terracota', '#b86b4b'),
+  paint('paint-black', 'Preto fosco', '#1b1c1f'),
+  paint('paint-blue', 'Azul acinzentado', '#8ea3b3'),
+  paint('paint-rose', 'Rosa antigo', '#d4b0a6'),
+  paint('paint-gloss', 'Laca branca brilhante', '#f7f7f5', 0.18),
+
+  // Madeira
+  { id: 'wood-oak-light', name: 'Carvalho claro', category: 'Madeira', color: '#ffffff', roughness: 0.55, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#d9b98a', '#cfae7c', '#e1c597', '#c9a672'] },
+  { id: 'wood-oak', name: 'Carvalho natural', category: 'Madeira', color: '#ffffff', roughness: 0.55, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#b88a54', '#a97c48', '#c4965f', '#9e7142'] },
+  { id: 'wood-walnut', name: 'Nogueira', category: 'Madeira', color: '#ffffff', roughness: 0.5, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#5b3d28', '#4d3322', '#684630', '#43301f'] },
+  { id: 'wood-freijo', name: 'Freijó', category: 'Madeira', color: '#ffffff', roughness: 0.55, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#c8a06a', '#bd9460', '#d3ad79', '#b3885a'] },
+  { id: 'wood-ebony', name: 'Ébano escuro', category: 'Madeira', color: '#ffffff', roughness: 0.45, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#2a211c', '#231b17', '#32271f', '#1d1612'] },
+  { id: 'wood-ash', name: 'Freixo acinzentado', category: 'Madeira', color: '#ffffff', roughness: 0.6, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#b9b2a4', '#aea799', '#c5bfb2', '#a39c8f'] },
+
+  // Mármore
+  { id: 'marble-carrara', name: 'Mármore Carrara', category: 'Mármore', color: '#ffffff', roughness: 0.18, metalness: 0, tex: 'marble', tile: 1.6, palette: ['#f1f1ef', '#9a9ca2', '#c7c8cc'] },
+  { id: 'marble-calacatta', name: 'Mármore Calacatta', category: 'Mármore', color: '#ffffff', roughness: 0.16, metalness: 0, tex: 'marble', tile: 1.8, palette: ['#f6f3ee', '#b59a6c', '#8a8680'] },
+  { id: 'marble-marquina', name: 'Nero Marquina', category: 'Mármore', color: '#ffffff', roughness: 0.14, metalness: 0, tex: 'marble', tile: 1.6, palette: ['#1a1a1c', '#e8e8e6', '#6b6b6e'] },
+  { id: 'marble-travertine', name: 'Travertino', category: 'Mármore', color: '#ffffff', roughness: 0.5, metalness: 0, tex: 'marble', tile: 1.4, palette: ['#d9cdb6', '#bfae92', '#e6dcc8'] },
+
+  // Granito
+  { id: 'granite-black', name: 'Granito preto São Gabriel', category: 'Granito', color: '#ffffff', roughness: 0.22, metalness: 0, tex: 'granite', tile: 0.8, palette: ['#141416', '#2a2a2e', '#4a4a50'] },
+  { id: 'granite-grey', name: 'Granito cinza Andorinha', category: 'Granito', color: '#ffffff', roughness: 0.3, metalness: 0, tex: 'granite', tile: 0.8, palette: ['#a8a8a6', '#6f6f6e', '#d2d2d0'] },
+  { id: 'granite-white', name: 'Granito branco Siena', category: 'Granito', color: '#ffffff', roughness: 0.3, metalness: 0, tex: 'granite', tile: 0.8, palette: ['#e8e6df', '#b9b4a8', '#8d887c'] },
+
+  // Porcelanato
+  { id: 'tile-cement', name: 'Porcelanato cimentício 80x80', category: 'Porcelanato', color: '#ffffff', roughness: 0.55, metalness: 0, tex: 'tile', tile: 0.8, palette: ['#a9aaa9', '#9c9d9c', '#b4b5b3'] },
+  { id: 'tile-white', name: 'Porcelanato branco polido 80x80', category: 'Porcelanato', color: '#ffffff', roughness: 0.12, metalness: 0, tex: 'tile', tile: 0.8, palette: ['#f3f3f1', '#ebebe8', '#f8f8f6'] },
+  { id: 'tile-beige', name: 'Porcelanato bege acetinado 60x60', category: 'Porcelanato', color: '#ffffff', roughness: 0.35, metalness: 0, tex: 'tile', tile: 0.6, palette: ['#d6c9b2', '#cdbfa6', '#ddd1bb'] },
+  { id: 'tile-black', name: 'Porcelanato preto fosco 60x60', category: 'Porcelanato', color: '#ffffff', roughness: 0.4, metalness: 0, tex: 'tile', tile: 0.6, palette: ['#242426', '#1e1e20', '#2b2b2e'] },
+  { id: 'tile-woodlook', name: 'Porcelanato madeirado', category: 'Porcelanato', color: '#ffffff', roughness: 0.5, metalness: 0, tex: 'plank', tile: 1.2, palette: ['#b9966a', '#a98459', '#c6a47a', '#9f7b50'] },
+  { id: 'tile-subway', name: 'Revestimento branco 10x30', category: 'Porcelanato', color: '#ffffff', roughness: 0.15, metalness: 0, tex: 'brick', tile: 0.6, palette: ['#f2f2f0', '#e6e6e3', '#fafaf8', '#d9d9d6'] },
+
+  // Cimento e concreto
+  { id: 'burnt-cement', name: 'Cimento queimado', category: 'Cimento e concreto', color: '#ffffff', roughness: 0.6, metalness: 0, tex: 'burnt', tile: 2, palette: ['#a5a5a2', '#989895', '#b3b3b0'] },
+  { id: 'concrete-raw', name: 'Concreto aparente', category: 'Cimento e concreto', color: '#ffffff', roughness: 0.85, metalness: 0, tex: 'concrete', tile: 2, palette: ['#9a9a98', '#868684', '#adadab'] },
+  { id: 'concrete-light', name: 'Concreto claro', category: 'Cimento e concreto', color: '#ffffff', roughness: 0.8, metalness: 0, tex: 'concrete', tile: 2, palette: ['#c3c3c0', '#b4b4b1', '#d1d1ce'] },
+
+  // Metal
+  { id: 'metal-inox', name: 'Aço inox escovado', category: 'Metal', color: '#ffffff', roughness: 0.35, metalness: 1, tex: 'metal', tile: 1, palette: ['#c8c9cc', '#b5b6ba', '#dcdde0'] },
+  { id: 'metal-black', name: 'Metal preto fosco', category: 'Metal', color: '#222326', roughness: 0.45, metalness: 0.85, tex: 'none', tile: 1 },
+  { id: 'metal-brass', name: 'Latão escovado', category: 'Metal', color: '#ffffff', roughness: 0.32, metalness: 1, tex: 'metal', tile: 1, palette: ['#c9a24d', '#b78f3f', '#d8b566'] },
+  { id: 'metal-copper', name: 'Cobre', category: 'Metal', color: '#ffffff', roughness: 0.3, metalness: 1, tex: 'metal', tile: 1, palette: ['#b8693f', '#a65a33', '#c97a50'] },
+
+  // Vidro
+  { id: 'glass-clear', name: 'Vidro incolor', category: 'Vidro', color: '#dff2f6', roughness: 0.04, metalness: 0, tex: 'none', tile: 1, opacity: 0.22, transmissive: true },
+  { id: 'glass-smoke', name: 'Vidro fumê', category: 'Vidro', color: '#4b5258', roughness: 0.05, metalness: 0, tex: 'none', tile: 1, opacity: 0.45, transmissive: true },
+  { id: 'glass-frosted', name: 'Vidro fosco', category: 'Vidro', color: '#e9f1f3', roughness: 0.6, metalness: 0, tex: 'none', tile: 1, opacity: 0.6, transmissive: true },
+
+  // Texturas diversas
+  { id: 'brick-white', name: 'Tijolinho branco', category: 'Texturas diversas', color: '#ffffff', roughness: 0.8, metalness: 0, tex: 'brick', tile: 0.5, palette: ['#ecebe6', '#dedcd4', '#f4f3ef', '#cfccc2'] },
+  { id: 'brick-red', name: 'Tijolo aparente', category: 'Texturas diversas', color: '#ffffff', roughness: 0.9, metalness: 0, tex: 'brick', tile: 0.5, palette: ['#a2543a', '#93492f', '#b0624a', '#82402a'] },
+  { id: 'fabric-linen', name: 'Linho', category: 'Texturas diversas', color: '#d8d1c3', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#e6e6e6', '#f2f2f2'] },
+  { id: 'fabric-grey', name: 'Tecido cinza', category: 'Texturas diversas', color: '#8b8d90', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#e6e6e6', '#f2f2f2'] },
+  { id: 'leather-brown', name: 'Couro caramelo', category: 'Texturas diversas', color: '#9a6a42', roughness: 0.55, metalness: 0, tex: 'leather', tile: 0.4, palette: ['#ffffff', '#e2e2e2', '#f0f0f0'] },
+  { id: 'leather-black', name: 'Couro preto', category: 'Texturas diversas', color: '#26262a', roughness: 0.5, metalness: 0, tex: 'leather', tile: 0.4, palette: ['#ffffff', '#e2e2e2', '#f0f0f0'] },
+  { id: 'ripple-oak', name: 'Ripado de madeira', category: 'Texturas diversas', color: '#ffffff', roughness: 0.6, metalness: 0, tex: 'ripple', tile: 0.4, palette: ['#c9a06a', '#8a6a42', '#d6b07c'] },
+  { id: 'velvet-green', name: 'Veludo verde', category: 'Texturas diversas', color: '#3f5b4a', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'] },
+  { id: 'velvet-blue', name: 'Veludo azul', category: 'Texturas diversas', color: '#2f4766', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'] },
+]
+
+export const MATERIAL_BY_ID: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]))
+
+export const MATERIAL_CATEGORIES: MatCategory[] = [
+  'Pintura',
+  'Madeira',
+  'Mármore',
+  'Granito',
+  'Porcelanato',
+  'Cimento e concreto',
+  'Metal',
+  'Vidro',
+  'Texturas diversas',
+]
+
+export function getMaterialDef(id: string): MaterialDef {
+  return MATERIAL_BY_ID[id] ?? MATERIAL_BY_ID['paint-white']
+}
+
+/** cor usada em miniaturas e na planta 2D */
+export function swatchColor(id: string, override?: string): string {
+  if (override) return override
+  const m = getMaterialDef(id)
+  if (m.palette && m.color.toLowerCase() === '#ffffff') return m.palette[0]
+  return m.color
+}

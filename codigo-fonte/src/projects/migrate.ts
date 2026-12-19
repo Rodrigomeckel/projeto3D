@@ -1,0 +1,28 @@
+import type { ProjectDoc } from '../types'
+import { DEFAULT_CALC, DEFAULT_SETTINGS, newDoc } from '../store/defaults'
+
+/** Valida e completa um projeto vindo do disco/importação. Lança erro com mensagem compreensível. */
+export function migrateDoc(raw: unknown): ProjectDoc {
+  if (!raw || typeof raw !== 'object') throw new Error('O arquivo não contém um projeto válido.')
+  const r = raw as Partial<ProjectDoc> & Record<string, unknown>
+  if (typeof r.schema !== 'number') throw new Error('Arquivo sem versão de projeto: não parece ter sido exportado pelo Studio Arch 3D.')
+  if (r.schema > 1) throw new Error('Este projeto foi criado em uma versão mais nova do programa.')
+  const base = newDoc(typeof r.name === 'string' ? r.name : 'Projeto importado')
+  const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, never>) : {})
+  const doc: ProjectDoc = {
+    ...base,
+    id: typeof r.id === 'string' ? r.id : base.id,
+    createdAt: typeof r.createdAt === 'number' ? r.createdAt : base.createdAt,
+    updatedAt: typeof r.updatedAt === 'number' ? r.updatedAt : base.updatedAt,
+    settings: { ...DEFAULT_SETTINGS, ...obj(r.settings), thickness: { ...DEFAULT_SETTINGS.thickness, ...obj(obj(r.settings).thickness) } } as ProjectDoc['settings'],
+    walls: obj(r.walls),
+    openings: obj(r.openings),
+    rooms: obj(r.rooms),
+    items: obj(r.items),
+    views: Array.isArray(r.views) ? r.views : [],
+    calc: { ...DEFAULT_CALC, ...obj(r.calc), prices: { ...DEFAULT_CALC.prices, ...obj(obj(r.calc).prices) } } as ProjectDoc['calc'],
+  }
+  // descarta aberturas órfãs
+  for (const [id, o] of Object.entries(doc.openings)) if (!doc.walls[o.wallId]) delete doc.openings[id]
+  return doc
+}
