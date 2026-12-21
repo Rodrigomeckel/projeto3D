@@ -1,6 +1,7 @@
 import type { CalcSettings, Item, MatRef, Opening, ProjectDoc, Room, RoomType, Settings, Wall, WallKind } from '../types'
 import { CATALOG_BY_ID, OPENING_STYLE_BY_ID } from '../furniture/catalog'
 import { uid } from '../utils/id'
+import { DEFAULT_RENDER } from '../render/presets'
 
 export const DEFAULT_SETTINGS: Settings = {
   wallHeight: 2.8,
@@ -63,7 +64,11 @@ export const mat = (id: string, extra?: Partial<MatRef>): MatRef => ({ id, ...ex
 export function newDoc(name = 'Meu Apartamento'): ProjectDoc {
   const now = Date.now()
   return {
-    schema: 3,
+    schema: 4,
+    render: { ...DEFAULT_RENDER, photo: { ...DEFAULT_RENDER.photo } },
+    cameras: [],
+    sequence: [],
+    panos: [],
     id: uid('proj'),
     name,
     createdAt: now,

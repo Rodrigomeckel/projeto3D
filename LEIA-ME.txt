@@ -29,6 +29,31 @@ NOVIDADES DA V3 (design de interiores)
 - Aba Importados: importe .glb/.gltf, defina nome, categoria, medidas e orientacao; vao dentro do JSON exportado.
 - Passeio virtual com WASD + Tour automatico pelos ambientes.
 
+NOVIDADES DA V4 (renderizacao e apresentacao) - botao "Render" na barra superior
+- Painel lateral com abas: CAMERAS, ILUMINACAO, MATERIAIS, FOTO, QUALIDADE, COMPARAR, EXPORTACAO.
+- Motor: WebGL 2 com pos-processamento (oclusao de ambiente N8AO, suavizacao SMAA, tone mapping ACES/AgX/Neutro,
+  bloom, profundidade de campo, vinheta, nitidez). Sombras suaves, luz solar calculada por data/latitude/longitude/hora.
+- Luz indireta APROXIMADA: sonda de ambiente (cubemap capturado do ambiente atual) + luzes de area nas janelas + AO.
+  NAO e ray tracing nem iluminacao global real.
+- Horario: 06h..20h + controle continuo; data e local do projeto sao configuracoes suas (nao ha deteccao automatica).
+- Materiais PBR: cor, rugosidade, metalicidade, normal, AO, bump, opacidade, verniz/reflexo (normal e AO derivados da
+  textura procedural; deslocamento (displacement) NAO e aplicado). Novas categorias: tecidos, metais, vidros, pedras.
+- Reflexos: espelhos e pisos polidos usam reflexo planar real (sem objetos falsos); vidro/metal usam a sonda de ambiente.
+- Cameras salvas (panoramica, interna, externa, superior, isometrica, detalhe, por ambiente), distancia focal, altura,
+  inclinacao, correcao de perspectiva vertical ("Nivelar e corrigir verticais"), exposicao e foco por camera.
+- Modo foto: presets (imobiliaria, interiores, arquitetura, catalogo, decoracao); nao altera os materiais do projeto.
+- Qualidade: Rapido / Medio / Alto / Ultra, deteccao da placa de video, teste de desempenho e aviso automatico se ficar lento.
+- Exportacao de imagem 1280x720 ate 4K e personalizada (PNG/JPEG/WebP): a cena e RE-RENDERIZADA na resolucao pedida
+  (com suavizacao por varias amostras), nao e captura de tela ampliada. Tem progresso e botao Cancelar.
+- Panoramas 360 (equirretangular, 2048-8192 px) com visualizador (arraste o mouse) e botoes entre panoramas.
+- Video WebM: monte uma sequencia de cameras (tempos, transicoes, ponto de interesse); gravado em TEMPO REAL a partir da
+  cena 3D, na resolucao da janela.
+- Comparacao lado a lado (piso, parede, madeira, temperatura da luz, estilo): o original so muda ao clicar em "Aplicar".
+- Cenario externo: jardim, cidade, campo ou so ceu; dia/noite visiveis pelas janelas.
+- Imagens/panoramas/videos ficam na Galeria (IndexedDB), separados do arquivo do projeto; cameras, sequencias,
+  horarios, sol e ajustes de render fazem parte do projeto.
+LIMITES: sem ray tracing/GI real, sem WebGPU, desempenho depende da GPU (Ultra pede GPU dedicada).
+
 MODELOS 3D: moveis (Kenney Furniture Kit), arvores/carros/predios (Kenney e Quaternius), todos CC0.
 
 CUIDADOS

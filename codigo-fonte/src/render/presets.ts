@@ -1,0 +1,64 @@
+import type { PhotoSettings, QualityLevel, RenderSettings } from '../types'
+
+export const PHOTO_PRESETS: Record<string, { label: string; desc: string; p: Omit<PhotoSettings, 'preset'> }> = {
+  neutro: { label: 'Neutro', desc: 'Sem correções, apenas tone mapping.', p: { ev: 0, temp: 0, tint: 0, contrast: 1, saturation: 1, vignette: 0, sharpen: 0.1, dof: false, focus: 4, aperture: 0.3, tone: 'aces', bloom: 0 } },
+  imobiliaria: { label: 'Fotografia imobiliária', desc: 'Claro, arejado, cores vivas e nitidez alta.', p: { ev: 0.35, temp: 0.05, tint: 0, contrast: 1.06, saturation: 1.1, vignette: 0, sharpen: 0.35, dof: false, focus: 4, aperture: 0.2, tone: 'neutral', bloom: 0.08 } },
+  interiores: { label: 'Fotografia de interiores', desc: 'Luz suave, contraste moderado e vinheta discreta.', p: { ev: 0.15, temp: 0.12, tint: 0, contrast: 1.08, saturation: 1.04, vignette: 0.18, sharpen: 0.25, dof: false, focus: 3.5, aperture: 0.25, tone: 'aces', bloom: 0.1 } },
+  arquitetura: { label: 'Apresentação de arquitetura', desc: 'Contraste forte, cores sóbrias e linhas nítidas.', p: { ev: -0.1, temp: -0.04, tint: 0, contrast: 1.18, saturation: 0.95, vignette: 0.1, sharpen: 0.4, dof: false, focus: 6, aperture: 0.15, tone: 'agx', bloom: 0.05 } },
+  catalogo: { label: 'Imagens de catálogo', desc: 'Fundo limpo, foco no objeto com desfoque de fundo.', p: { ev: 0.25, temp: 0, tint: 0, contrast: 1.05, saturation: 1.08, vignette: 0.05, sharpen: 0.3, dof: true, focus: 3, aperture: 0.45, tone: 'neutral', bloom: 0.05 } },
+  decoracao: { label: 'Apresentação de decoração', desc: 'Tons quentes, saturação rica e profundidade de campo.', p: { ev: 0.1, temp: 0.2, tint: 0.02, contrast: 1.1, saturation: 1.15, vignette: 0.22, sharpen: 0.2, dof: true, focus: 3, aperture: 0.35, tone: 'aces', bloom: 0.15 } },
+}
+
+export const DEFAULT_PHOTO: PhotoSettings = { preset: 'interiores', ...PHOTO_PRESETS.interiores.p, dof: false }
+
+export const DEFAULT_RENDER: RenderSettings = {
+  quality: 'medium',
+  lat: -23.55,
+  lon: -46.63,
+  date: '2026-12-21',
+  north: 0,
+  sunMode: 'auto',
+  sunAz: 90,
+  sunAlt: 40,
+  sunColor: null,
+  skyIntensity: 1,
+  shadowSoft: 0.5,
+  shadowRes: 'auto',
+  shadowDist: 40,
+  windowLight: true,
+  outdoor: 'garden',
+  horizon: '#cfd9e6',
+  reflections: true,
+  ao: true,
+  aoIntensity: 1,
+  photo: DEFAULT_PHOTO,
+}
+
+export interface QualityCfg {
+  label: string
+  desc: string
+  dpr: number
+  shadowRes: number
+  post: boolean
+  ao: 'off' | 'Low' | 'Medium' | 'High' | 'Ultra'
+  smaa: boolean
+  probe: boolean
+  probeRes: number
+  windowLights: number
+  lightShadows: number
+  mirrors: number
+  floorRefl: boolean
+  reflRes: number
+  bloom: boolean
+  dof: boolean
+  /** subquadros de suavização na exportação */
+  samples: number
+  aniso: number
+}
+
+export const QUALITY: Record<QualityLevel, QualityCfg> = {
+  fast: { label: 'Rápido', desc: 'Pré-visualização: sombras simples, resolução reduzida, sem pós-processamento.', dpr: 0.75, shadowRes: 1024, post: false, ao: 'off', smaa: false, probe: false, probeRes: 64, windowLights: 0, lightShadows: 0, mirrors: 0, floorRefl: false, reflRes: 256, bloom: false, dof: false, samples: 1, aniso: 2 },
+  medium: { label: 'Médio', desc: 'PBR, sombras melhores, reflexos por sonda de ambiente, luz de janela e correção de cor.', dpr: 1, shadowRes: 2048, post: true, ao: 'off', smaa: true, probe: true, probeRes: 128, windowLights: 4, lightShadows: 0, mirrors: 0, floorRefl: false, reflRes: 256, bloom: false, dof: false, samples: 4, aniso: 4 },
+  high: { label: 'Alto', desc: 'Ambient Occlusion, espelhos e pisos polidos refletindo a cena, SMAA, sombras de luminárias.', dpr: 1.25, shadowRes: 4096, post: true, ao: 'Medium', smaa: true, probe: true, probeRes: 256, windowLights: 8, lightShadows: 2, mirrors: 2, floorRefl: true, reflRes: 512, bloom: true, dof: true, samples: 8, aniso: 8 },
+  ultra: { label: 'Ultra', desc: 'Máximo: AO de alta qualidade, reflexos em 1024 px, bloom, profundidade de campo, 16 amostras na exportação.', dpr: 2, shadowRes: 4096, post: true, ao: 'High', smaa: true, probe: true, probeRes: 512, windowLights: 12, lightShadows: 4, mirrors: 3, floorRefl: true, reflRes: 1024, bloom: true, dof: true, samples: 16, aniso: 16 },
+}

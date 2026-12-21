@@ -8,9 +8,10 @@ interface SceneApi {
   controls: { target: THREE.Vector3; update: () => void; enabled: boolean } | null
   /** grupo que contém somente a arquitetura e os móveis (usado na exportação GLB) */
   modelRoot: THREE.Object3D | null
+  pipeline: import('../render/pipeline').Pipeline | null
 }
 
-export const sceneApi: SceneApi = { gl: null, scene: null, camera: null, controls: null, modelRoot: null }
+export const sceneApi: SceneApi = { gl: null, scene: null, camera: null, controls: null, modelRoot: null, pipeline: null }
 
 const ray = new THREE.Raycaster()
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)

@@ -41,7 +41,21 @@ export interface ModelRecord {
   rot?: number
 }
 
+/** Imagens, panoramas e vídeos gerados (armazenados separadamente do projeto). */
+export interface RenderRecord {
+  id: string
+  projectId: string
+  kind: 'image' | 'pano' | 'video'
+  name: string
+  mime: string
+  width?: number
+  height?: number
+  createdAt: number
+  blob: Blob
+}
+
 interface Schema extends DBSchema {
+  renders: { key: string; value: RenderRecord; indexes: { 'by-project': string } }
   projects: { key: string; value: ProjectRecord; indexes: { 'by-updated': number } }
   models: { key: string; value: ModelRecord }
 }
@@ -49,13 +63,17 @@ interface Schema extends DBSchema {
 let dbp: Promise<IDBPDatabase<Schema>> | null = null
 function db() {
   if (!dbp) {
-    dbp = openDB<Schema>('studio-arch-3d', 2, {
+    dbp = openDB<Schema>('studio-arch-3d', 3, {
       upgrade(d, oldVersion) {
         if (oldVersion < 1) {
           const s = d.createObjectStore('projects', { keyPath: 'id' })
           s.createIndex('by-updated', 'updatedAt')
         }
         if (oldVersion < 2) d.createObjectStore('models', { keyPath: 'id' })
+        if (oldVersion < 3) {
+          const r = d.createObjectStore('renders', { keyPath: 'id' })
+          r.createIndex('by-project', 'projectId')
+        }
       },
     })
   }
@@ -158,4 +176,19 @@ export async function allModels(): Promise<ModelRecord[]> {
 }
 export async function removeModel(id: string) {
   await (await db()).delete('models', id)
+}
+
+// ---------- renderizações (imagens, panoramas, vídeos) ----------
+export async function putRender(r: RenderRecord) {
+  await (await db()).put('renders', r)
+}
+export async function listRenders(projectId: string): Promise<RenderRecord[]> {
+  const all = await (await db()).getAllFromIndex('renders', 'by-project', projectId)
+  return all.sort((a, b) => b.createdAt - a.createdAt)
+}
+export async function getRender(id: string): Promise<RenderRecord | undefined> {
+  return (await db()).get('renders', id)
+}
+export async function removeRender(id: string) {
+  await (await db()).delete('renders', id)
 }

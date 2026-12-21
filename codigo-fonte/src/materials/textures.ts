@@ -386,6 +386,80 @@ function getTexture(def: MaterialDef, space: 'world' | 'object'): THREE.CanvasTe
   return t
 }
 
+const derivedCache = new Map<string, THREE.CanvasTexture>()
+const AO_DEFAULT = new Set(['tile', 'brick', 'plank', 'concrete', 'burnt', 'ceiling'])
+
+/** Normal map / mapa de oclusão derivados da textura procedural (altura ≈ luminância). */
+function derivedMap(def: MaterialDef, base: THREE.CanvasTexture, kind: 'normal' | 'ao'): THREE.CanvasTexture {
+  const key = `${def.id}|${kind}`
+  let t = derivedCache.get(key)
+  if (t) return t
+  const src = base.image as HTMLCanvasElement
+  const W = Math.min(512, src.width)
+  const H = Math.min(512, src.height)
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d')!
+  g.drawImage(src, 0, 0, W, H)
+  const img = g.getImageData(0, 0, W, H)
+  const L = new Float32Array(W * H)
+  let lo = 1
+  let hi = 0
+  for (let i = 0; i < W * H; i++) {
+    const v = (img.data[i * 4] * 0.2126 + img.data[i * 4 + 1] * 0.7152 + img.data[i * 4 + 2] * 0.0722) / 255
+    L[i] = v
+    if (v < lo) lo = v
+    if (v > hi) hi = v
+  }
+  const at = (x: number, y: number) => L[((y + H) % H) * W + ((x + W) % W)]
+  const out = g.createImageData(W, H)
+  const rng = Math.max(0.05, hi - lo)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const o = (y * W + x) * 4
+      if (kind === 'normal') {
+        const dx = (at(x + 1, y) - at(x - 1, y)) / rng
+        const dy = (at(x, y + 1) - at(x, y - 1)) / rng
+        const k = 2.2
+        let nx = -dx * k
+        let ny = dy * k
+        let nz = 1
+        const l = Math.hypot(nx, ny, nz)
+        nx /= l
+        ny /= l
+        nz /= l
+        out.data[o] = (nx * 0.5 + 0.5) * 255
+        out.data[o + 1] = (ny * 0.5 + 0.5) * 255
+        out.data[o + 2] = (nz * 0.5 + 0.5) * 255
+      } else {
+        const v = 0.5 + 0.5 * Math.min(1, Math.max(0, (L[y * W + x] - lo) / rng))
+        out.data[o] = out.data[o + 1] = out.data[o + 2] = v * 255
+      }
+      out.data[o + 3] = 255
+    }
+  }
+  g.putImageData(out, 0, 0)
+  t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.NoColorSpace
+  t.anisotropy = maxAniso
+  derivedCache.set(key, t)
+  return t
+}
+
+/** Clona uma textura copiando repetição e orientação da textura base. */
+function follow(d: THREE.Texture, base: THREE.Texture): THREE.Texture {
+  const t = d.clone()
+  t.needsUpdate = true
+  t.repeat.copy(base.repeat)
+  t.center.copy(base.center)
+  t.rotation = base.rotation
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+
+
 export function getThreeMaterial(
   ref: MatRef,
   space: 'world' | 'object' = 'world',
@@ -393,40 +467,67 @@ export function getThreeMaterial(
 ): THREE.Material {
   const def = getMaterialDef(ref.id)
   const side = extra?.side ?? THREE.FrontSide
-  const key = `${ref.id}|${ref.color ?? ''}|${ref.roughness ?? ''}|${ref.metalness ?? ''}|${ref.scale ?? ''}|${ref.rot ?? ''}|${space}|${side}`
+  const key = `${ref.id}|${ref.color ?? ''}|${ref.roughness ?? ''}|${ref.metalness ?? ''}|${ref.scale ?? ''}|${ref.rot ?? ''}|${ref.opacity ?? ''}|${ref.normal ?? ''}|${ref.ao ?? ''}|${ref.refl ?? ''}|${ref.bump ?? ''}|${space}|${side}`
   let m = matCache.get(key)
   if (m) return m
   const color = new THREE.Color(ref.color ?? def.color)
-  let tex = getTexture(def, space)
-  if (tex && ((ref.scale && ref.scale !== 1) || ref.rot)) {
-    tex = tex.clone()
+  const base = getTexture(def, space)
+  let tex: THREE.Texture | null = base
+  if (base && ((ref.scale && ref.scale !== 1) || ref.rot)) {
+    tex = base.clone()
     tex.needsUpdate = true
     const k = 1 / (ref.scale && ref.scale > 0 ? ref.scale : 1)
-    tex.repeat.set(tex.repeat.x * k, tex.repeat.y * k)
+    tex.repeat.set(base.repeat.x * k, base.repeat.y * k)
     tex.center.set(0.5, 0.5)
     tex.rotation = ((ref.rot ?? 0) * Math.PI) / 180
   }
+  const opacity = ref.opacity ?? 1
   if (def.transmissive) {
     m = new THREE.MeshPhysicalMaterial({
       color,
       roughness: ref.roughness ?? def.roughness,
       metalness: ref.metalness ?? def.metalness,
       transparent: true,
-      opacity: def.opacity ?? 0.3,
+      opacity: (def.opacity ?? 0.3) * opacity,
       depthWrite: false,
       side: THREE.DoubleSide,
       envMapIntensity: 1.5,
+      clearcoat: 1,
+      clearcoatRoughness: 0.02,
     })
   } else {
-    m = new THREE.MeshStandardMaterial({
+    const bumpy = !!base && BUMPY.has(def.tex)
+    const nStr = ref.normal ?? (def.tex === 'leather' || def.tex === 'linen' ? 0.7 : 0.9)
+    const aoStr = ref.ao ?? (AO_DEFAULT.has(def.tex) ? 0.6 : 0)
+    const coat = ref.refl ?? def.clearcoat ?? (def.roughness <= 0.2 && ['Mármore', 'Porcelanato', 'Quartzo', 'Granito'].includes(def.category) ? 0.6 : 0)
+    const sheen = def.sheen ?? 0
+    const P: THREE.MeshPhysicalMaterialParameters = {
       color,
       map: tex,
-      bumpMap: tex && BUMPY.has(def.tex) ? tex : null,
-      bumpScale: 0.6,
       roughness: ref.roughness ?? def.roughness,
       metalness: ref.metalness ?? def.metalness,
       side,
-    })
+      transparent: opacity < 0.999,
+      opacity,
+      depthWrite: opacity >= 0.999,
+    }
+    if (bumpy && tex && base) {
+      if (nStr > 0) {
+        P.normalMap = follow(derivedMap(def, base, 'normal'), tex)
+        P.normalScale = new THREE.Vector2(nStr, nStr)
+      }
+      if (aoStr > 0) {
+        P.aoMap = follow(derivedMap(def, base, 'ao'), tex)
+        P.aoMapIntensity = aoStr
+      }
+      if ((ref.bump ?? 0) > 0) {
+        P.bumpMap = tex
+        P.bumpScale = ref.bump! * 0.6
+      }
+    }
+    if (coat > 0 || sheen > 0) {
+      m = new THREE.MeshPhysicalMaterial({ ...P, clearcoat: coat, clearcoatRoughness: Math.min(0.3, 0.03 + (ref.roughness ?? def.roughness) * 0.4), sheen, sheenRoughness: 0.5, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.4) })
+    } else m = new THREE.MeshStandardMaterial(P)
   }
   matCache.set(key, m)
   return m
@@ -502,3 +603,10 @@ export function disposeMaterialCaches() {
   matCache.clear()
   fixedCache.clear()
 }
+
+// ---- ambiente atual (usado por materiais com reflexo ajustado manualmente) ----
+let currentEnv: THREE.Texture | null = null
+export function setEnvForCustom(t: THREE.Texture | null) {
+  currentEnv = t
+}
+export const getCurrentEnv = () => currentEnv

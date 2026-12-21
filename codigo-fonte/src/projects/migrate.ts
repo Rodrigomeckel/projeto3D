@@ -1,4 +1,5 @@
 import type { ProjectDoc } from '../types'
+import { DEFAULT_RENDER } from '../render/presets'
 import { DEFAULT_CALC, DEFAULT_SETTINGS, newDoc } from '../store/defaults'
 
 /** Valida e completa um projeto vindo do disco/importação. Lança erro com mensagem compreensível. */
@@ -6,7 +7,7 @@ export function migrateDoc(raw: unknown): ProjectDoc {
   if (!raw || typeof raw !== 'object') throw new Error('O arquivo não contém um projeto válido.')
   const r = raw as Partial<ProjectDoc> & Record<string, unknown>
   if (typeof r.schema !== 'number') throw new Error('Arquivo sem versão de projeto: não parece ter sido exportado pelo Studio Arch 3D.')
-  if (r.schema > 3) throw new Error('Este projeto foi criado em uma versão mais nova do programa.')
+  if (r.schema > 4) throw new Error('Este projeto foi criado em uma versão mais nova do programa.')
   const base = newDoc(typeof r.name === 'string' ? r.name : 'Projeto importado')
   const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, never>) : {})
   const doc: ProjectDoc = {
@@ -20,6 +21,10 @@ export function migrateDoc(raw: unknown): ProjectDoc {
     rooms: obj(r.rooms),
     items: obj(r.items),
     dims: obj(r.dims),
+    render: { ...DEFAULT_RENDER, ...obj(r.render), photo: { ...DEFAULT_RENDER.photo, ...obj(obj(r.render).photo) } } as ProjectDoc['render'],
+    cameras: Array.isArray(r.cameras) ? r.cameras : [],
+    sequence: Array.isArray(r.sequence) ? r.sequence : [],
+    panos: Array.isArray(r.panos) ? r.panos : [],
     appliedStyle: typeof r.appliedStyle === 'string' ? r.appliedStyle : undefined,
     connections: Array.isArray(r.connections) ? r.connections : undefined,
     views: Array.isArray(r.views) ? r.views : [],

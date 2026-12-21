@@ -205,9 +205,20 @@ export function MaterialSelect({ value, onChange, categories }: { value: MatRef;
       {def.category !== 'Vidro' && (
         <div className="grid grid-cols-2 gap-2">
           <Slider label="Brilho (rugosidade)" min={0} max={1} step={0.02} value={value.roughness ?? def.roughness} onChange={(v) => onChange({ ...value, roughness: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
-          <Slider label="Reflexividade (metálico)" min={0} max={1} step={0.02} value={value.metalness ?? def.metalness} onChange={(v) => onChange({ ...value, metalness: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
+          <Slider label="Metalicidade" min={0} max={1} step={0.02} value={value.metalness ?? def.metalness} onChange={(v) => onChange({ ...value, metalness: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
         </div>
       )}
+      <details className="rounded-lg border border-white/10 px-2 py-1.5" data-testid="mat-advanced">
+        <summary className="cursor-pointer text-[11px] text-[var(--muted)]">Parâmetros PBR avançados</summary>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {def.tex !== 'none' && <Slider label="Normal map" min={0} max={2} step={0.05} value={value.normal ?? 0.9} onChange={(v) => onChange({ ...value, normal: v })} fmt={(v) => `${v.toFixed(2)}`} />}
+          {def.tex !== 'none' && <Slider label="Oclusão (AO map)" min={0} max={1} step={0.05} value={value.ao ?? 0.6} onChange={(v) => onChange({ ...value, ao: v })} fmt={(v) => `${Math.round(v * 100)}%`} />}
+          {def.tex !== 'none' && <Slider label="Bump (relevo)" min={0} max={2} step={0.05} value={value.bump ?? 0} onChange={(v) => onChange({ ...value, bump: v })} fmt={(v) => v.toFixed(2)} />}
+          <Slider label="Reflexos (verniz)" min={0} max={1} step={0.05} value={value.refl ?? def.clearcoat ?? 0} onChange={(v) => onChange({ ...value, refl: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
+          <Slider label="Opacidade" min={0.05} max={1} step={0.05} value={value.opacity ?? 1} onChange={(v) => onChange({ ...value, opacity: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
+        </div>
+        <p className="mt-1.5 text-[10px] leading-snug text-[var(--muted)]">Normal map e AO são gerados a partir da textura. Deslocamento (displacement) não é aplicado: as superfícies da planta não têm malha subdividida.</p>
+      </details>
     </div>
   )
 }

@@ -1,4 +1,5 @@
-import { create } from 'zustand'
+import { createContext, useContext } from 'react'
+import { create, useStore as useZustand, type StoreApi } from 'zustand'
 import type { EntityKind, MatRef, ProjectDoc, RoomType } from '../types'
 import { newDoc } from './defaults'
 
@@ -38,7 +39,7 @@ export interface Toast {
 export type SaveStatus = 'saved' | 'saving' | 'dirty' | 'error'
 export type MatTarget = 'A' | 'B' | 'both'
 
-interface Store {
+export interface Store {
   // ----- documento e histórico -----
   doc: ProjectDoc
   past: ProjectDoc[]
@@ -109,7 +110,7 @@ interface Store {
 
 let toastId = 1
 
-export const useStore = create<Store>()((set, get) => ({
+export const mainStore = create<Store>()((set, get) => ({
   doc: newDoc(),
   past: [],
   future: [],
@@ -249,6 +250,19 @@ export const useStore = create<Store>()((set, get) => ({
 
   markSaved: (t) => set({ saveStatus: 'saved', dirty: false, lastSavedAt: t }),
 }))
+
+/** Permite que uma segunda cena (variante da comparação) leia outro projeto sem alterar os componentes. */
+export const StoreCtx = createContext<StoreApi<Store> | null>(null)
+function useStoreHook<T>(selector?: (s: Store) => T) {
+  const api = useContext(StoreCtx) ?? mainStore
+  return useZustand(api, selector as (s: Store) => T)
+}
+export const useStore = Object.assign(useStoreHook, {
+  getState: mainStore.getState,
+  setState: mainStore.setState,
+  subscribe: mainStore.subscribe,
+  getInitialState: mainStore.getInitialState,
+}) as unknown as typeof mainStore
 
 export function exists(d: ProjectDoc, id: string) {
   return !!(d.walls[id] || d.openings[id] || d.rooms[id] || d.items[id] || d.dims?.[id])

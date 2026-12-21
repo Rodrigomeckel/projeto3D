@@ -5,6 +5,7 @@ import { checkItem } from '../utils/itemCheck'
 import { useStore } from '../store/useStore'
 import { PlanEditor } from '../floorplan/PlanEditor'
 import { Scene3D } from '../scene/Scene3D'
+import { RenderStudio, CompareLayer } from '../render/RenderStudio'
 import { screenToPlane } from '../scene/sceneApi'
 import { placeItem } from '../scene/interaction'
 import { setMode } from '../store/ui'
@@ -64,6 +65,7 @@ export function Viewport() {
             <Scene3D />
           </WebGLGuard>
         )}
+        {mode === 'render' && <CompareLayer />}
         {show3d && <Overlay3D />}
       </div>
     </div>
@@ -165,12 +167,14 @@ function Overlay3D() {
       </>
     )
 
-  if (mode === 'presentation' || mode === 'render')
+  if (mode === 'render') return <RenderStudio />
+
+  if (mode === 'presentation')
     return (
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute left-5 top-4 rounded-lg bg-black/35 px-4 py-2 backdrop-blur">
           <div className="text-[18px] font-semibold tracking-wide">{name}</div>
-          <div className="text-[10.5px] uppercase tracking-[0.2em] text-white/60">{mode === 'presentation' ? 'Apresentação' : 'Renderização'}</div>
+          <div className="text-[10.5px] uppercase tracking-[0.2em] text-white/60">Apresentação</div>
         </div>
         <div className="pointer-events-auto absolute right-4 top-4 flex gap-1.5">
           <button className="btn" onClick={() => send('facade')}>

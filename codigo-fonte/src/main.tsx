@@ -6,9 +6,12 @@ import { useStore } from './store/useStore'
 
 // Acesso para depuração/testes no console: window.__studio.getState()
 ;(window as unknown as { __studio: typeof useStore }).__studio = useStore
-Promise.all([import('./store/actions'), import('./utils/validate'), import('./utils/geometry'), import('./utils/poly')]).then(
-  ([a, v, g, p]) => ((window as unknown as { __act: unknown }).__act = { ...a, ...v, ...g, ...p }),
-)
+Promise.all([import('./store/actions'), import('./utils/validate'), import('./utils/geometry'), import('./utils/poly'), import('./render/actions'), import('./render/camera'), import('./render/ui'), import('./scene/sceneApi')]).then(([a, v, g, p, ra, rc, ru, sa]) => {
+  const w = window as unknown as { __act: unknown; __rui: unknown; __sceneApi: unknown }
+  w.__act = { ...a, ...v, ...g, ...p, ...ra, ...rc }
+  w.__rui = ru.useRenderUI
+  w.__sceneApi = sa.sceneApi
+})
 import('./furniture/models').then((m) => ((window as unknown as { __models: unknown }).__models = m))
 
 createRoot(document.getElementById('root')!).render(

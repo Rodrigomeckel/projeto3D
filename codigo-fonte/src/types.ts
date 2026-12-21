@@ -18,6 +18,16 @@ export interface MatRef {
   scale?: number
   /** orientação da textura (graus: 0, 90, 180, 270) */
   rot?: number
+  /** opacidade 0-1 (1 = opaco) */
+  opacity?: number
+  /** intensidade do normal map derivado (0-2) */
+  normal?: number
+  /** intensidade da oclusão ambiente do mapa (0-1) */
+  ao?: number
+  /** reflexos do ambiente (0-2) */
+  refl?: number
+  /** relevo (bump) 0-2 */
+  bump?: number
 }
 
 export interface Wall {
@@ -189,8 +199,101 @@ export interface CalcSettings {
   }
 }
 
+export type QualityLevel = 'fast' | 'medium' | 'high' | 'ultra'
+
+export interface PhotoSettings {
+  preset: string
+  /** compensação de exposição em EV */
+  ev: number
+  /** temperatura de cor: -1 (fria) … +1 (quente) */
+  temp: number
+  tint: number
+  contrast: number
+  saturation: number
+  vignette: number
+  sharpen: number
+  dof: boolean
+  /** distância de foco (m) e abertura (0-1) */
+  focus: number
+  aperture: number
+  tone: 'aces' | 'agx' | 'neutral'
+  bloom: number
+}
+
+export interface RenderSettings {
+  quality: QualityLevel
+  /** local do projeto (configuração, não localização do usuário) */
+  lat: number
+  lon: number
+  /** AAAA-MM-DD */
+  date: string
+  /** rotação do norte do projeto em graus (0 = norte para -Z/topo da planta) */
+  north: number
+  sunMode: 'auto' | 'manual'
+  sunAz: number
+  sunAlt: number
+  /** cor da luz solar (null = automática pela altura do sol) */
+  sunColor: string | null
+  skyIntensity: number
+  shadowSoft: number
+  shadowRes: 'auto' | 1024 | 2048 | 4096
+  shadowDist: number
+  windowLight: boolean
+  outdoor: 'garden' | 'city' | 'open' | 'none'
+  horizon: string
+  reflections: boolean
+  ao: boolean
+  aoIntensity: number
+  photo: PhotoSettings
+}
+
+export interface SavedCamera {
+  id: string
+  name: string
+  kind: 'panoramica' | 'interna' | 'externa' | 'superior' | 'isometrica' | 'detalhe' | 'ambiente'
+  position: [number, number, number]
+  target: [number, number, number]
+  /** distância focal equivalente (mm, sensor 36×24) */
+  focal: number
+  /** correção de perspectiva vertical (lens shift, -0.5…0.5) */
+  shift: number
+  /** exposição extra desta câmera (EV) */
+  ev: number
+  dof: boolean
+  focus: number
+  aperture: number
+  roomId?: string
+}
+
+export interface SeqStep {
+  id: string
+  camId: string
+  /** tempo de deslocamento até esta câmera (s) */
+  duration: number
+  /** tempo parado na câmera (s) */
+  hold: number
+  ease: 'linear' | 'smooth'
+  /** ponto de interesse (olhar para este ponto durante o movimento) */
+  poi?: [number, number, number] | null
+}
+
+export interface PanoPoint {
+  id: string
+  name: string
+  position: [number, number, number]
+  roomId?: string
+  /** largura do panorama em pixels */
+  width: number
+  /** id do registro (galeria) da última imagem gerada */
+  renderId?: string
+}
+
 export interface ProjectDoc {
-  schema: 3
+  schema: 4
+  render?: RenderSettings
+  cameras?: SavedCamera[]
+  sequence?: SeqStep[]
+  panos?: PanoPoint[]
   /** estilo de interiores aplicado por último (informativo) */
   appliedStyle?: string
   id: string

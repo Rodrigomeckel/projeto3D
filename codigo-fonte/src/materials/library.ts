@@ -28,6 +28,7 @@ export type MatCategory =
   | 'Cimento e concreto'
   | 'Metal'
   | 'Vidro'
+  | 'Tecidos'
   | 'Quartzo'
   | 'Papel de parede'
   | 'Forros'
@@ -47,6 +48,10 @@ export interface MaterialDef {
   palette?: string[]
   opacity?: number
   transmissive?: boolean
+  /** verniz / camada brilhante (0-1) */
+  clearcoat?: number
+  /** brilho de tecido (veludo, camurça) */
+  sheen?: number
 }
 
 const paint = (id: string, name: string, color: string, rough = 0.92): MaterialDef => ({
@@ -143,6 +148,16 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'ceiling-wood', name: 'Forro de madeira', category: 'Forros', color: '#ffffff', roughness: 0.55, metalness: 0, tex: 'ripple', tile: 0.5, palette: ['#d0a470', '#9a7448', '#dcb482'] },
   { id: 'ceiling-decor', name: 'Forro decorativo PVC', category: 'Forros', color: '#ffffff', roughness: 0.6, metalness: 0, tex: 'stripes', tile: 0.4, palette: ['#f0efec', '#dcdbd7', '#fbfaf8'] },
 
+  // V4 — materiais PBR adicionais
+  { id: 'wood-aged', name: 'Madeira envelhecida', category: 'Madeira', color: '#ffffff', roughness: 0.78, metalness: 0, tex: 'plank', tile: 1.2, palette: ['#8a7a68', '#7a6a58', '#9a8a76', '#6a5a4a'] },
+  { id: 'stone-natural', name: 'Pedra natural', category: 'Granito', color: '#ffffff', roughness: 0.8, metalness: 0, tex: 'granite', tile: 0.8, palette: ['#a39a8c', '#8f8678', '#b6ad9f', '#6f685d'] },
+  { id: 'metal-black', name: 'Metal preto fosco', category: 'Metal', color: '#1b1c1f', roughness: 0.55, metalness: 0.9, tex: 'none', tile: 1 },
+  { id: 'steel-brushed', name: 'Aço escovado', category: 'Metal', color: '#c4c7cc', roughness: 0.38, metalness: 1, tex: 'none', tile: 1 },
+  { id: 'glass-reflective', name: 'Vidro refletivo', category: 'Vidro', color: '#a9bccb', roughness: 0.02, metalness: 0.55, tex: 'none', tile: 1, opacity: 0.45, transmissive: true },
+  { id: 'fabric-cotton', name: 'Algodão', category: 'Tecidos', color: '#efeae0', roughness: 1, metalness: 0, tex: 'linen', tile: 0.35, palette: ['#ffffff', '#ebe6db', '#f4f0e8'], sheen: 0.2 },
+  { id: 'suede-taupe', name: 'Suede (camurça)', category: 'Tecidos', color: '#8e7a68', roughness: 1, metalness: 0, tex: 'linen', tile: 0.3, palette: ['#ffffff', '#f2ece6'], sheen: 0.55 },
+  { id: 'velvet-wine', name: 'Veludo vinho', category: 'Tecidos', color: '#5a2535', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#f1e6ea'], sheen: 1 },
+  { id: 'tile-polished', name: 'Porcelanato polido', category: 'Porcelanato', color: '#ffffff', roughness: 0.08, metalness: 0, tex: 'tile', tile: 0.8, palette: ['#ecebe8', '#d6d4d0'], clearcoat: 0.8 },
   // Vidro
   { id: 'glass-clear', name: 'Vidro incolor', category: 'Vidro', color: '#dff2f6', roughness: 0.04, metalness: 0, tex: 'none', tile: 1, opacity: 0.22, transmissive: true },
   { id: 'glass-smoke', name: 'Vidro fumê', category: 'Vidro', color: '#4b5258', roughness: 0.05, metalness: 0, tex: 'none', tile: 1, opacity: 0.45, transmissive: true },
@@ -151,13 +166,13 @@ export const MATERIALS: MaterialDef[] = [
   // Texturas diversas
   { id: 'brick-white', name: 'Tijolinho branco', category: 'Texturas diversas', color: '#ffffff', roughness: 0.8, metalness: 0, tex: 'brick', tile: 0.5, palette: ['#ecebe6', '#dedcd4', '#f4f3ef', '#cfccc2'] },
   { id: 'brick-red', name: 'Tijolo aparente', category: 'Texturas diversas', color: '#ffffff', roughness: 0.9, metalness: 0, tex: 'brick', tile: 0.5, palette: ['#a2543a', '#93492f', '#b0624a', '#82402a'] },
-  { id: 'fabric-linen', name: 'Linho', category: 'Texturas diversas', color: '#d8d1c3', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#e6e6e6', '#f2f2f2'] },
-  { id: 'fabric-grey', name: 'Tecido cinza', category: 'Texturas diversas', color: '#8b8d90', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#e6e6e6', '#f2f2f2'] },
-  { id: 'leather-brown', name: 'Couro caramelo', category: 'Texturas diversas', color: '#9a6a42', roughness: 0.55, metalness: 0, tex: 'leather', tile: 0.4, palette: ['#ffffff', '#e2e2e2', '#f0f0f0'] },
-  { id: 'leather-black', name: 'Couro preto', category: 'Texturas diversas', color: '#26262a', roughness: 0.5, metalness: 0, tex: 'leather', tile: 0.4, palette: ['#ffffff', '#e2e2e2', '#f0f0f0'] },
+  { id: 'fabric-linen', name: 'Linho', category: 'Tecidos', color: '#d8d1c3', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#e6e6e6', '#f2f2f2'] },
+  { id: 'fabric-grey', name: 'Tecido cinza', category: 'Tecidos', color: '#8b8d90', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#e6e6e6', '#f2f2f2'] },
+  { id: 'leather-brown', name: 'Couro caramelo', category: 'Tecidos', color: '#9a6a42', roughness: 0.55, metalness: 0, tex: 'leather', tile: 0.4, palette: ['#ffffff', '#e2e2e2', '#f0f0f0'] },
+  { id: 'leather-black', name: 'Couro preto', category: 'Tecidos', color: '#26262a', roughness: 0.5, metalness: 0, tex: 'leather', tile: 0.4, palette: ['#ffffff', '#e2e2e2', '#f0f0f0'] },
   { id: 'ripple-oak', name: 'Ripado de madeira', category: 'Texturas diversas', color: '#ffffff', roughness: 0.6, metalness: 0, tex: 'ripple', tile: 0.4, palette: ['#c9a06a', '#8a6a42', '#d6b07c'] },
-  { id: 'velvet-green', name: 'Veludo verde', category: 'Texturas diversas', color: '#3f5b4a', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'] },
-  { id: 'velvet-blue', name: 'Veludo azul', category: 'Texturas diversas', color: '#2f4766', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'] },
+  { id: 'velvet-green', name: 'Veludo verde', category: 'Tecidos', color: '#3f5b4a', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'] },
+  { id: 'velvet-blue', name: 'Veludo azul', category: 'Tecidos', color: '#2f4766', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'] },
 ]
 
 export const MATERIAL_BY_ID: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]))
@@ -171,6 +186,7 @@ export const MATERIAL_CATEGORIES: MatCategory[] = [
   'Cimento e concreto',
   'Metal',
   'Vidro',
+  'Tecidos',
   'Quartzo',
   'Papel de parede',
   'Forros',

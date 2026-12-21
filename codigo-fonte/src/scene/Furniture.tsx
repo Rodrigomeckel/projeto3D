@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useStore } from '../store/useStore'
 import type { Item } from '../types'
@@ -10,6 +10,8 @@ import { beginItemDrag, entityClick } from './interaction'
 import { CUSTOM, getCustomScene, isCustom, customId } from '../furniture/custom'
 import { checkItem } from '../utils/itemCheck'
 import { Html } from '@react-three/drei'
+import { useFrame } from '@react-three/fiber'
+import { useQuality, useSky } from '../render/hooks'
 import { fmtLen } from '../utils/units'
 import { kelvinToHex } from '../utils/kelvin'
 import { FURNITURE_MODEL, fitClone, useModel } from '../furniture/models'
@@ -30,7 +32,7 @@ function CustomBody({ item }: { item: Item }) {
   return <primitive object={obj} scale={[item.w, item.h, item.d]} />
 }
 
-const ItemMesh = memo(function ItemMesh({ item, selected, showDims }: { item: Item; selected: boolean; showDims: boolean }) {
+const ItemMesh = memo(function ItemMesh({ item, selected, showDims, shadow }: { item: Item; selected: boolean; showDims: boolean; shadow: boolean }) {
   const doc = useStore((s) => (selected ? s.doc : null))
   const issues = useMemo(() => (doc ? checkItem(doc, item) : []), [doc, item])
   const bad = issues.length > 0
@@ -56,7 +58,8 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims }: { item: It
     if (!s.selection.includes(item.id)) s.select([item.id], e.shiftKey)
     beginItemDrag(ids, e, item.id)
   }
-  const night = useStore((s) => s.night)
+  const sky = useSky()
+  const night = sky.night > 0.5
   const light = cat?.light
   const showLight = !!light && item.lightOn !== false
   const emissiveScale = showLight ? 1 : 0.1
@@ -105,12 +108,12 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims }: { item: It
         const type = item.lightType ?? light.type
         const color = item.lightK ? kelvinToHex(item.lightK) : item.lightColor ?? light.color
         const dist = item.lightRange ?? light.distance
-        const boost = night ? 2.2 : 1
+        const boost = 1 + sky.night * 1.2
         const tilt = (item.lightTilt ?? 0) * DEG
         return type === 'spot' ? (
-          <spotLight position={[0, light.y, 0]} color={color} intensity={(item.lightIntensity ?? light.intensity) * 6 * boost} distance={dist} angle={(item.lightAngle ?? 57) * DEG} penumbra={0.6} decay={1.6} target-position={[0, light.y - 3 * Math.cos(tilt), 3 * Math.sin(tilt)]} />
+          <spotLight castShadow={shadow} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0008} shadow-normalBias={0.03} position={[0, light.y, 0]} color={color} intensity={(item.lightIntensity ?? light.intensity) * 6 * boost} distance={dist} angle={(item.lightAngle ?? 57) * DEG} penumbra={0.6} decay={1.6} target-position={[0, light.y - 3 * Math.cos(tilt), 3 * Math.sin(tilt)]} />
         ) : (
-          <pointLight position={[0, light.y, 0]} color={color} intensity={(item.lightIntensity ?? light.intensity) * 3 * boost} distance={dist} decay={1.8} />
+          <pointLight castShadow={shadow} shadow-mapSize={[512, 512]} shadow-bias={-0.001} position={[0, light.y, 0]} color={color} intensity={(item.lightIntensity ?? light.intensity) * 3 * boost} distance={dist} decay={1.8} />
         )
       })()}
     </group>
@@ -120,18 +123,37 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims }: { item: It
 export function Furniture() {
   const items = useStore((s) => s.doc.items)
   const selection = useStore((s) => s.selection)
-  const sel = useMemo(() => new Set(selection), [selection])
+  const mode0 = useStore((s) => s.mode)
+  const clean = mode0 === 'render' || mode0 === 'presentation' || mode0 === 'walk'
+  const sel = useMemo(() => new Set(clean ? [] : selection), [selection, clean])
   const cutH = useStore((s) => (s.mode === 'cut' ? s.cutHeight : null))
   const showDims = useStore((s) => s.showItemDims)
   const hidden = useStore((s) => s.hiddenIds)
   const filter = useStore((s) => s.itemFilter)
+  const q = useQuality()
+  const [shadowSet, setShadowSet] = useState<Set<string>>(new Set())
+  const lastT = useRef(-9)
+  useFrame(({ camera, clock }) => {
+    if (clock.elapsedTime - lastT.current < 1) return
+    lastT.current = clock.elapsedTime
+    const next = new Set<string>()
+    if (q.lightShadows > 0) {
+      const ls = Object.values(items)
+        .filter((it) => CATALOG_BY_ID[it.catalogId]?.light && it.lightOn !== false)
+        .map((it) => ({ id: it.id, d: Math.hypot(it.x - camera.position.x, it.z - camera.position.z) }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, q.lightShadows)
+      ls.forEach((l) => next.add(l.id))
+    }
+    setShadowSet((old) => (old.size === next.size && [...next].every((i) => old.has(i)) ? old : next))
+  })
   return (
     <group>
       {Object.values(items)
         .filter((it) => cutH == null || it.elev < cutH - 0.02)
         .filter((it) => !hidden.includes(it.id) && itemVisible(it, filter))
         .map((it) => (
-        <ItemMesh key={it.id} item={it} selected={sel.has(it.id)} showDims={showDims} />
+        <ItemMesh key={it.id} item={it} selected={sel.has(it.id)} showDims={showDims && !clean} shadow={shadowSet.has(it.id)} />
       ))}
     </group>
   )
