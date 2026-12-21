@@ -187,10 +187,25 @@ export function MaterialSelect({ value, onChange, categories }: { value: MatRef;
           )}
         </div>
       </div>
+      {def.tex !== 'none' && (
+        <div className="grid grid-cols-2 items-end gap-2">
+          <Slider label="Escala da textura" min={0.25} max={4} step={0.05} value={value.scale ?? 1} onChange={(v) => onChange({ ...value, scale: v })} fmt={(v) => `${v.toFixed(2)}×`} />
+          <div>
+            <label className="label">Orientação</label>
+            <select className="select" data-testid="tex-rot" value={value.rot ?? 0} onChange={(e) => onChange({ ...value, rot: parseInt(e.target.value) })}>
+              {[0, 90, 180, 270].map((d) => (
+                <option key={d} value={d}>
+                  {d}°
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
       {def.category !== 'Vidro' && (
         <div className="grid grid-cols-2 gap-2">
-          <Slider label="Rugosidade" min={0} max={1} step={0.02} value={value.roughness ?? def.roughness} onChange={(v) => onChange({ ...value, roughness: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
-          <Slider label="Metálico" min={0} max={1} step={0.02} value={value.metalness ?? def.metalness} onChange={(v) => onChange({ ...value, metalness: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
+          <Slider label="Brilho (rugosidade)" min={0} max={1} step={0.02} value={value.roughness ?? def.roughness} onChange={(v) => onChange({ ...value, roughness: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
+          <Slider label="Reflexividade (metálico)" min={0} max={1} step={0.02} value={value.metalness ?? def.metalness} onChange={(v) => onChange({ ...value, metalness: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
         </div>
       )}
     </div>

@@ -236,6 +236,68 @@ function drawRipple(ctx: CanvasRenderingContext2D, pal: string[], r: () => numbe
   }
 }
 
+function drawStripes(ctx: CanvasRenderingContext2D, pal: string[], _r: () => number) {
+  ctx.fillStyle = pal[0]
+  ctx.fillRect(0, 0, SIZE, SIZE)
+  const n = 8
+  const w = SIZE / n
+  for (let i = 0; i < n; i += 2) {
+    ctx.fillStyle = pal[1]
+    ctx.fillRect(i * w, 0, w * 0.55, SIZE)
+    ctx.fillStyle = pal[2]
+    ctx.fillRect(i * w + w * 0.55, 0, w * 0.1, SIZE)
+  }
+}
+
+function drawDamask(ctx: CanvasRenderingContext2D, pal: string[], _r: () => number) {
+  ctx.fillStyle = pal[0]
+  ctx.fillRect(0, 0, SIZE, SIZE)
+  const motif = (cx: number, cy: number) => {
+    ctx.fillStyle = pal[1]
+    ctx.beginPath()
+    ctx.moveTo(cx, cy - 56)
+    ctx.bezierCurveTo(cx + 40, cy - 30, cx + 40, cy + 30, cx, cy + 56)
+    ctx.bezierCurveTo(cx - 40, cy + 30, cx - 40, cy - 30, cx, cy - 56)
+    ctx.fill()
+    ctx.fillStyle = pal[2]
+    ctx.beginPath()
+    ctx.arc(cx, cy, 11, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = pal[1]
+    ctx.fillRect(cx - 30, cy - 2, 60, 4)
+  }
+  motif(SIZE * 0.25, SIZE * 0.25)
+  motif(SIZE * 0.75, SIZE * 0.75)
+  motif(SIZE * 0.75, SIZE * 0.25 - 0)
+  motif(SIZE * 0.25, SIZE * 0.75)
+}
+
+function drawChevron(ctx: CanvasRenderingContext2D, pal: string[], _r: () => number) {
+  ctx.fillStyle = pal[0]
+  ctx.fillRect(0, 0, SIZE, SIZE)
+  const h = SIZE / 8
+  ctx.lineWidth = h * 0.35
+  for (let i = -1; i < 9; i++) {
+    ctx.strokeStyle = i % 2 ? pal[1] : pal[2]
+    ctx.beginPath()
+    ctx.moveTo(0, i * h + h)
+    ctx.lineTo(SIZE / 2, i * h)
+    ctx.lineTo(SIZE, i * h + h)
+    ctx.stroke()
+  }
+}
+
+function drawCeiling(ctx: CanvasRenderingContext2D, pal: string[], _r: () => number) {
+  ctx.fillStyle = pal[0]
+  ctx.fillRect(0, 0, SIZE, SIZE)
+  ctx.strokeStyle = pal[1]
+  ctx.lineWidth = 6
+  ctx.strokeRect(10, 10, SIZE - 20, SIZE - 20)
+  ctx.strokeStyle = pal[2]
+  ctx.lineWidth = 3
+  ctx.strokeRect(20, 20, SIZE - 40, SIZE - 40)
+}
+
 function paintTexture(def: MaterialDef): HTMLCanvasElement {
   const [c, ctx] = mk()
   const r = rng(hash(def.id))
@@ -277,11 +339,26 @@ function paintTexture(def: MaterialDef): HTMLCanvasElement {
     case 'ripple':
       drawRipple(ctx, pal, r)
       break
+    case 'stripes':
+      drawStripes(ctx, pal, r)
+      break
+    case 'damask':
+      drawDamask(ctx, pal, r)
+      break
+    case 'chevron':
+      drawChevron(ctx, pal, r)
+      break
+    case 'ceiling':
+      drawCeiling(ctx, pal, r)
+      break
     default:
       break
   }
   return c
 }
+
+// texturas com relevo (bump derivado da própria textura)
+const BUMPY = new Set(['tile', 'brick', 'concrete', 'burnt', 'leather', 'linen', 'wood', 'plank', 'granite', 'ripple', 'damask', 'ceiling'])
 
 // ---------- caches ----------
 const texCache = new Map<string, THREE.CanvasTexture>()
@@ -316,11 +393,19 @@ export function getThreeMaterial(
 ): THREE.Material {
   const def = getMaterialDef(ref.id)
   const side = extra?.side ?? THREE.FrontSide
-  const key = `${ref.id}|${ref.color ?? ''}|${ref.roughness ?? ''}|${ref.metalness ?? ''}|${space}|${side}`
+  const key = `${ref.id}|${ref.color ?? ''}|${ref.roughness ?? ''}|${ref.metalness ?? ''}|${ref.scale ?? ''}|${ref.rot ?? ''}|${space}|${side}`
   let m = matCache.get(key)
   if (m) return m
   const color = new THREE.Color(ref.color ?? def.color)
-  const tex = getTexture(def, space)
+  let tex = getTexture(def, space)
+  if (tex && ((ref.scale && ref.scale !== 1) || ref.rot)) {
+    tex = tex.clone()
+    tex.needsUpdate = true
+    const k = 1 / (ref.scale && ref.scale > 0 ? ref.scale : 1)
+    tex.repeat.set(tex.repeat.x * k, tex.repeat.y * k)
+    tex.center.set(0.5, 0.5)
+    tex.rotation = ((ref.rot ?? 0) * Math.PI) / 180
+  }
   if (def.transmissive) {
     m = new THREE.MeshPhysicalMaterial({
       color,
@@ -336,6 +421,8 @@ export function getThreeMaterial(
     m = new THREE.MeshStandardMaterial({
       color,
       map: tex,
+      bumpMap: tex && BUMPY.has(def.tex) ? tex : null,
+      bumpScale: 0.6,
       roughness: ref.roughness ?? def.roughness,
       metalness: ref.metalness ?? def.metalness,
       side,

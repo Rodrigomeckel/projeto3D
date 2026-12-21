@@ -1,7 +1,7 @@
 // Catálogo de móveis e objetos. Para adicionar um novo modelo: inclua uma entrada aqui
 // (modelo paramétrico via `model`, ou arquivo GLB/GLTF via `glb`).
 
-export type CatCategory = 'sala' | 'quarto' | 'cozinha' | 'banheiro' | 'iluminacao' | 'decoracao'
+export type CatCategory = 'sala' | 'quarto' | 'cozinha' | 'banheiro' | 'lavanderia' | 'iluminacao' | 'decoracao'
 
 export interface LightSpec {
   type: 'point' | 'spot'
@@ -120,6 +120,38 @@ export const CATALOG: CatalogItem[] = [
   { id: 'quadro-largo', name: 'Quadro 120x80', category: 'decoracao', sub: 'Quadros', model: 'painting', w: 1.2, h: 0.8, d: 0.03, elev: 1.3, mat: 'paint-petrol', mat2: 'paint-sand', wallBack: true },
   { id: 'tapete-retangular', name: 'Tapete 2,40 x 1,70', category: 'decoracao', sub: 'Tapetes', model: 'rug', w: 2.4, h: 0.012, d: 1.7, mat: 'fabric-linen', mat2: 'paint-greige', free: true },
   { id: 'tapete-redondo', name: 'Tapete redondo 1,60', category: 'decoracao', sub: 'Tapetes', model: 'rug', w: 1.6, h: 0.012, d: 1.6, mat: 'fabric-grey', opts: { round: true }, free: true },
+  // ---------- V3: novas peças ----------
+  { id: 'sofa-4', name: 'Sofá 4 lugares', category: 'sala', sub: 'Sofás', model: 'sofa', w: 2.8, h: 0.85, d: 0.95, mat: 'fabric-grey', opts: { seats: 4 }, wallBack: true },
+  { id: 'puff', name: 'Puff redondo', category: 'sala', sub: 'Puffs', model: 'puff', w: 0.45, h: 0.4, d: 0.45, mat: 'fabric-linen', mat2: 'leather-brown' },
+  { id: 'puff-grande', name: 'Puff grande', category: 'sala', sub: 'Puffs', model: 'puff', w: 0.7, h: 0.42, d: 0.7, mat: 'velvet-green', mat2: 'metal-brass' },
+  { id: 'mesa-canto', name: 'Mesa de canto', category: 'sala', sub: 'Mesas de centro', model: 'coffeeRound', w: 0.5, h: 0.55, d: 0.5, mat: 'wood-walnut', mat2: 'metal-black' },
+  { id: 'prateleira-parede', name: 'Prateleira de parede 1,00', category: 'sala', sub: 'Prateleiras', model: 'wallShelf', w: 1.0, h: 0.04, d: 0.25, elev: 1.5, mat: 'wood-oak', wallBack: true },
+  { id: 'prateleira-parede-2', name: 'Prateleira de parede 0,60', category: 'sala', sub: 'Prateleiras', model: 'wallShelf', w: 0.6, h: 0.04, d: 0.22, elev: 1.3, mat: 'wood-walnut', wallBack: true },
+  { id: 'buffet', name: 'Buffet 1,80', category: 'sala', sub: 'Jantar', model: 'dresser', w: 1.8, h: 0.85, d: 0.45, mat: 'wood-freijo', opts: { rows: 3 }, wallBack: true },
+  { id: 'cristaleira', name: 'Cristaleira', category: 'sala', sub: 'Jantar', model: 'shelf', w: 1.0, h: 1.95, d: 0.42, mat: 'wood-walnut', mat2: 'paint-offwhite', opts: { rows: 5 }, wallBack: true },
+  { id: 'banco-jantar', name: 'Banco de jantar 1,20', category: 'sala', sub: 'Jantar', model: 'bench', w: 1.2, h: 0.46, d: 0.36, mat: 'wood-oak', mat2: 'metal-black' },
+  { id: 'mesa-jantar-8', name: 'Mesa de jantar 8 lugares', category: 'sala', sub: 'Jantar', model: 'diningTable', w: 2.4, h: 0.76, d: 1.0, mat: 'wood-oak', mat2: 'metal-black' },
+  { id: 'cabeceira', name: 'Cabeceira estofada casal', category: 'quarto', sub: 'Camas', model: 'headboard', w: 1.7, h: 1.2, d: 0.08, mat: 'fabric-grey', mat2: 'leather-brown', wallBack: true },
+  { id: 'closet', name: 'Closet modulado 2,40', category: 'quarto', sub: 'Guarda-roupas', model: 'wardrobe', w: 2.4, h: 2.5, d: 0.6, mat: 'wood-ash', wallBack: true },
+  { id: 'penteadeira', name: 'Penteadeira com espelho', category: 'quarto', sub: 'Escrivaninhas', model: 'vanityTable', w: 1.0, h: 1.6, d: 0.45, mat: 'paint-white', mat2: 'wood-oak', wallBack: true },
+  { id: 'sapateira-alta', name: 'Sapateira 0,80', category: 'quarto', sub: 'Cômodas', model: 'shelf', w: 0.8, h: 1.2, d: 0.35, mat: 'paint-white', opts: { rows: 5 }, wallBack: true },
+  { id: 'despensa', name: 'Despensa alta 60 cm', category: 'cozinha', sub: 'Armários', model: 'cabBase', w: 0.6, h: 2.1, d: 0.6, mat: 'paint-offwhite', mat2: 'wood-oak', wallBack: true },
+  { id: 'mesa-cozinha', name: 'Mesa de cozinha 1,20', category: 'cozinha', sub: 'Mesas e cadeiras', model: 'diningTable', w: 1.2, h: 0.76, d: 0.75, mat: 'wood-oak-light', mat2: 'metal-black' },
+  { id: 'cadeira-cozinha', name: 'Cadeira de cozinha', category: 'cozinha', sub: 'Mesas e cadeiras', model: 'chair', w: 0.42, h: 0.85, d: 0.45, mat: 'leather-black' },
+  { id: 'prateleira-cozinha', name: 'Prateleira de cozinha 0,90', category: 'cozinha', sub: 'Prateleiras', model: 'wallShelf', w: 0.9, h: 0.04, d: 0.25, elev: 1.5, mat: 'wood-oak', wallBack: true },
+  { id: 'nicho-banheiro', name: 'Nicho embutido 0,60', category: 'banheiro', sub: 'Nichos', model: 'niche', w: 0.6, h: 0.3, d: 0.12, elev: 1.1, mat: 'tile-white', mat2: 'glass-clear', wallBack: true },
+  { id: 'nicho-box', name: 'Nicho de box 0,30', category: 'banheiro', sub: 'Nichos', model: 'niche', w: 0.3, h: 0.5, d: 0.1, elev: 1.0, mat: 'tile-white', mat2: 'glass-clear', wallBack: true },
+  { id: 'lav-lavadora', name: 'Máquina de lavar 12 kg', category: 'lavanderia', sub: 'Máquinas', model: 'washer', w: 0.6, h: 0.85, d: 0.65, mat: 'paint-white', wallBack: true },
+  { id: 'lav-secadora', name: 'Secadora de roupas', category: 'lavanderia', sub: 'Máquinas', model: 'dryer', w: 0.6, h: 0.85, d: 0.65, mat: 'paint-lightgrey', wallBack: true },
+  { id: 'lav-tanque', name: 'Tanque de lavanderia', category: 'lavanderia', sub: 'Tanques', model: 'tub', w: 0.6, h: 0.9, d: 0.55, mat: 'paint-white', mat2: 'metal-inox', wallBack: true },
+  { id: 'lav-armario', name: 'Armário de lavanderia 0,80', category: 'lavanderia', sub: 'Armários', model: 'cabUpper', w: 0.8, h: 0.7, d: 0.35, elev: 1.5, mat: 'paint-offwhite', wallBack: true },
+  { id: 'lav-armario-baixo', name: 'Armário baixo lavanderia', category: 'lavanderia', sub: 'Armários', model: 'cabBase', w: 0.8, h: 0.9, d: 0.55, mat: 'paint-offwhite', mat2: 'quartz-white', wallBack: true },
+  { id: 'lav-prateleira', name: 'Prateleira de lavanderia 1,00', category: 'lavanderia', sub: 'Prateleiras', model: 'wallShelf', w: 1.0, h: 0.04, d: 0.28, elev: 1.4, mat: 'paint-white', wallBack: true },
+  { id: 'lustre', name: 'Lustre clássico', category: 'iluminacao', sub: 'Pendentes', model: 'chandelier', w: 0.7, h: 0.7, d: 0.7, elev: 1.9, mat: 'metal-brass', free: true, light: { type: 'point', color: warm, intensity: 6, distance: 8, y: 0.3 } },
+  { id: 'fita-led', name: 'Fita LED 1,00', category: 'iluminacao', sub: 'Embutidos', model: 'ledStrip', w: 1.0, h: 0.02, d: 0.03, elev: 2.6, mat: 'paint-white', free: true, light: { type: 'point', color: '#ffe2b0', intensity: 2.5, distance: 4, y: -0.05 } },
+  { id: 'spot-trilho', name: 'Spot de trilho', category: 'iluminacao', sub: 'Embutidos', model: 'recessed', w: 0.1, h: 0.08, d: 0.1, elev: 2.6, mat: 'paint-black', free: true, light: { type: 'spot', color: '#fff0d8', intensity: 7, distance: 6, y: -0.02 } },
+  { id: 'almofada', name: 'Almofada 45 cm', category: 'decoracao', sub: 'Almofadas', model: 'cushion', w: 0.45, h: 0.14, d: 0.45, mat: 'velvet-blue', mat2: 'fabric-linen' },
+  { id: 'almofada-2', name: 'Almofada 55 cm', category: 'decoracao', sub: 'Almofadas', model: 'cushion', w: 0.55, h: 0.16, d: 0.55, mat: 'fabric-linen', mat2: 'leather-brown' },
   { id: 'piso-tapete-grande', name: 'Tapete grande 3,00 x 2,00', category: 'decoracao', sub: 'Pisos', model: 'rug', w: 3, h: 0.012, d: 2, mat: 'fabric-grey', mat2: 'paint-greige', free: true },
   { id: 'piso-tapete-franjas', name: 'Tapete com franjas 2,00 x 1,40', category: 'decoracao', sub: 'Pisos', model: 'rugFringe', w: 2, h: 0.014, d: 1.4, mat: 'fabric-linen', mat2: 'leather-brown', free: true },
   { id: 'piso-tapete-xadrez', name: 'Tapete xadrez 2,40 x 1,60', category: 'decoracao', sub: 'Pisos', model: 'rugCheck', w: 2.4, h: 0.012, d: 1.6, mat: 'paint-greige', mat2: 'paint-graphite', opts: { nx: 6, nz: 4 }, free: true },
@@ -150,6 +182,7 @@ export const CATEGORY_LABEL: Record<CatCategory, string> = {
   quarto: 'Quarto',
   cozinha: 'Cozinha',
   banheiro: 'Banheiro',
+  lavanderia: 'Lavanderia',
   iluminacao: 'Iluminação',
   decoracao: 'Decoração',
 }

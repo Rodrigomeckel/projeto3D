@@ -35,6 +35,10 @@ export interface ModelRecord {
   h: number
   d: number
   data: ArrayBuffer
+  /** categoria escolhida na importação */
+  category?: string
+  /** correção de orientação (graus em torno de Y) */
+  rot?: number
 }
 
 interface Schema extends DBSchema {

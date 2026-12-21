@@ -7,7 +7,11 @@ import { buildParts, mergeBySlot, type Slot } from '../furniture/builders'
 import { getFixedMaterial, getThreeMaterial } from '../materials/textures'
 import { DEG } from '../utils/geometry'
 import { beginItemDrag, entityClick } from './interaction'
-import { getCustomScene, isCustom, customId } from '../furniture/custom'
+import { CUSTOM, getCustomScene, isCustom, customId } from '../furniture/custom'
+import { checkItem } from '../utils/itemCheck'
+import { Html } from '@react-three/drei'
+import { fmtLen } from '../utils/units'
+import { kelvinToHex } from '../utils/kelvin'
 import { FURNITURE_MODEL, fitClone, useModel } from '../furniture/models'
 
 const SEL = '#e0a458'
@@ -26,7 +30,11 @@ function CustomBody({ item }: { item: Item }) {
   return <primitive object={obj} scale={[item.w, item.h, item.d]} />
 }
 
-const ItemMesh = memo(function ItemMesh({ item, selected }: { item: Item; selected: boolean }) {
+const ItemMesh = memo(function ItemMesh({ item, selected, showDims }: { item: Item; selected: boolean; showDims: boolean }) {
+  const doc = useStore((s) => (selected ? s.doc : null))
+  const issues = useMemo(() => (doc ? checkItem(doc, item) : []), [doc, item])
+  const bad = issues.length > 0
+  void FIXED
   const custom = isCustom(item.catalogId)
   const cat = CATALOG_BY_ID[item.catalogId]
   const fm = FURNITURE_MODEL[item.catalogId]
@@ -48,6 +56,7 @@ const ItemMesh = memo(function ItemMesh({ item, selected }: { item: Item; select
     if (!s.selection.includes(item.id)) s.select([item.id], e.shiftKey)
     beginItemDrag(ids, e, item.id)
   }
+  const night = useStore((s) => s.night)
   const light = cat?.light
   const showLight = !!light && item.lightOn !== false
   const emissiveScale = showLight ? 1 : 0.1
@@ -68,16 +77,42 @@ const ItemMesh = memo(function ItemMesh({ item, selected }: { item: Item; select
       {selected && (
         <mesh position={[0, item.h / 2, 0]}>
           <boxGeometry args={[item.w + 0.03, item.h + 0.03, item.d + 0.03]} />
-          <meshBasicMaterial color={SEL} wireframe />
+          <meshBasicMaterial color={bad ? '#ff4d4d' : '#3ddc84'} wireframe />
         </mesh>
       )}
-      {showLight && light && (
-        light.type === 'spot' ? (
-          <spotLight position={[0, light.y, 0]} color={item.lightColor ?? light.color} intensity={(item.lightIntensity ?? light.intensity) * 6} distance={light.distance} angle={1.0} penumbra={0.6} decay={1.6} target-position={[0, -3, 0]} />
-        ) : (
-          <pointLight position={[0, light.y, 0]} color={item.lightColor ?? light.color} intensity={(item.lightIntensity ?? light.intensity) * 3} distance={light.distance} decay={1.8} />
-        )
+      {selected && bad && (
+        <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[item.w + 0.1, item.d + 0.1]} />
+          <meshBasicMaterial color="#ff3b3b" transparent opacity={0.28} depthWrite={false} />
+        </mesh>
       )}
+      {selected && !bad && (
+        <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[item.w + 0.1, item.d + 0.1]} />
+          <meshBasicMaterial color="#3ddc84" transparent opacity={0.18} depthWrite={false} />
+        </mesh>
+      )}
+      {(showDims || selected) && (
+        <>
+          <Html position={[0, item.h + 0.1, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+            <div className="whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white/90" data-testid="item-dims">
+              {fmtLen(item.w)} × {fmtLen(item.d)} × {fmtLen(item.h)}
+            </div>
+          </Html>
+        </>
+      )}
+      {showLight && light && (() => {
+        const type = item.lightType ?? light.type
+        const color = item.lightK ? kelvinToHex(item.lightK) : item.lightColor ?? light.color
+        const dist = item.lightRange ?? light.distance
+        const boost = night ? 2.2 : 1
+        const tilt = (item.lightTilt ?? 0) * DEG
+        return type === 'spot' ? (
+          <spotLight position={[0, light.y, 0]} color={color} intensity={(item.lightIntensity ?? light.intensity) * 6 * boost} distance={dist} angle={(item.lightAngle ?? 57) * DEG} penumbra={0.6} decay={1.6} target-position={[0, light.y - 3 * Math.cos(tilt), 3 * Math.sin(tilt)]} />
+        ) : (
+          <pointLight position={[0, light.y, 0]} color={color} intensity={(item.lightIntensity ?? light.intensity) * 3 * boost} distance={dist} decay={1.8} />
+        )
+      })()}
     </group>
   )
 })
@@ -87,15 +122,31 @@ export function Furniture() {
   const selection = useStore((s) => s.selection)
   const sel = useMemo(() => new Set(selection), [selection])
   const cutH = useStore((s) => (s.mode === 'cut' ? s.cutHeight : null))
+  const showDims = useStore((s) => s.showItemDims)
+  const hidden = useStore((s) => s.hiddenIds)
+  const filter = useStore((s) => s.itemFilter)
   return (
     <group>
       {Object.values(items)
         .filter((it) => cutH == null || it.elev < cutH - 0.02)
+        .filter((it) => !hidden.includes(it.id) && itemVisible(it, filter))
         .map((it) => (
-        <ItemMesh key={it.id} item={it} selected={sel.has(it.id)} />
+        <ItemMesh key={it.id} item={it} selected={sel.has(it.id)} showDims={showDims} />
       ))}
     </group>
   )
 }
 
 void FIXED
+
+/** Filtro de visualização por tipo de objeto. */
+export function itemVisible(it: Item, filter: 'all' | 'furniture' | 'decor' | 'lighting' | 'structure'): boolean {
+  if (filter === 'all') return true
+  const c = CATALOG_BY_ID[it.catalogId]
+  const cust = isCustom(it.catalogId) ? CUSTOM[customId(it.catalogId)]?.category : undefined
+  const cat = c?.category ?? (cust === 'Decoração' ? 'decoracao' : cust === 'Iluminação' ? 'iluminacao' : 'sala')
+  if (filter === 'structure') return false
+  if (filter === 'lighting') return cat === 'iluminacao'
+  if (filter === 'decor') return cat === 'decoracao'
+  return cat !== 'decoracao' && cat !== 'iluminacao'
+}

@@ -14,6 +14,10 @@ export type TexKind =
   | 'linen'
   | 'leather'
   | 'ripple'
+  | 'stripes'
+  | 'damask'
+  | 'chevron'
+  | 'ceiling'
 
 export type MatCategory =
   | 'Pintura'
@@ -24,6 +28,9 @@ export type MatCategory =
   | 'Cimento e concreto'
   | 'Metal'
   | 'Vidro'
+  | 'Quartzo'
+  | 'Papel de parede'
+  | 'Forros'
   | 'Texturas diversas'
 
 export interface MaterialDef {
@@ -107,6 +114,35 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'metal-brass', name: 'Latão escovado', category: 'Metal', color: '#ffffff', roughness: 0.32, metalness: 1, tex: 'metal', tile: 1, palette: ['#c9a24d', '#b78f3f', '#d8b566'] },
   { id: 'metal-copper', name: 'Cobre', category: 'Metal', color: '#ffffff', roughness: 0.3, metalness: 1, tex: 'metal', tile: 1, palette: ['#b8693f', '#a65a33', '#c97a50'] },
 
+  // Pisos adicionais
+  { id: 'tile-marble', name: 'Porcelanato marmorizado polido', category: 'Porcelanato', color: '#ffffff', roughness: 0.1, metalness: 0, tex: 'marble', tile: 0.8, palette: ['#f1efec', '#8b8d92', '#cfcdca'] },
+  { id: 'tile-satin', name: 'Porcelanato acetinado cinza', category: 'Porcelanato', color: '#ffffff', roughness: 0.5, metalness: 0, tex: 'tile', tile: 0.6, palette: ['#b9bbbd', '#a9abae', '#c6c8ca'] },
+  { id: 'vinyl-oak', name: 'Piso vinílico carvalho', category: 'Madeira', color: '#ffffff', roughness: 0.42, metalness: 0, tex: 'plank', tile: 1.2, palette: ['#c8a273', '#bb9565', '#d3ae80', '#b38b5d'] },
+  { id: 'vinyl-grey', name: 'Piso vinílico cinza', category: 'Madeira', color: '#ffffff', roughness: 0.42, metalness: 0, tex: 'plank', tile: 1.2, palette: ['#9d9a95', '#8f8c87', '#aaa7a2', '#85827e'] },
+  { id: 'laminate-walnut', name: 'Piso laminado nogueira', category: 'Madeira', color: '#ffffff', roughness: 0.38, metalness: 0, tex: 'plank', tile: 1.2, palette: ['#6a4630', '#5c3c28', '#755038', '#523523'] },
+  { id: 'laminate-light', name: 'Piso laminado claro', category: 'Madeira', color: '#ffffff', roughness: 0.38, metalness: 0, tex: 'plank', tile: 1.2, palette: ['#e0c8a4', '#d6bc95', '#e8d2b0', '#cdb189'] },
+  { id: 'wood-imbuia', name: 'Imbuia', category: 'Madeira', color: '#ffffff', roughness: 0.5, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#6b4a2b', '#5a3d23', '#775333', '#4d341e'] },
+  // Bancadas: quartzo e superfícies sólidas
+  { id: 'quartz-white', name: 'Quartzo branco', category: 'Quartzo', color: '#ffffff', roughness: 0.18, metalness: 0, tex: 'granite', tile: 0.8, palette: ['#f2f2f0', '#e3e3e0', '#fafaf8', '#d6d6d3'] },
+  { id: 'quartz-grey', name: 'Quartzo cinza', category: 'Quartzo', color: '#ffffff', roughness: 0.18, metalness: 0, tex: 'granite', tile: 0.8, palette: ['#8d8f93', '#7c7e82', '#9b9da1', '#6f7175'] },
+  { id: 'quartz-black', name: 'Quartzo preto estelar', category: 'Quartzo', color: '#ffffff', roughness: 0.15, metalness: 0, tex: 'granite', tile: 0.8, palette: ['#232326', '#2c2c30', '#3a3a3f', '#1a1a1d'] },
+  { id: 'solid-light', name: 'Superfície sólida clara', category: 'Quartzo', color: '#ece8e0', roughness: 0.3, metalness: 0, tex: 'none', tile: 1 },
+  { id: 'solid-dark', name: 'Superfície sólida escura', category: 'Quartzo', color: '#2a2b2e', roughness: 0.3, metalness: 0, tex: 'none', tile: 1 },
+  // Metais
+  { id: 'metal-chrome', name: 'Cromado', category: 'Metal', color: '#ffffff', roughness: 0.08, metalness: 1, tex: 'metal', tile: 1, palette: ['#dfe3e8', '#cfd4da', '#eef1f4'] },
+  { id: 'metal-gold', name: 'Dourado', category: 'Metal', color: '#ffffff', roughness: 0.22, metalness: 1, tex: 'metal', tile: 1, palette: ['#d9b45a', '#c9a24a', '#e6c673'] },
+  // Papéis de parede
+  { id: 'wp-stripes-grey', name: 'Listrado cinza', category: 'Papel de parede', color: '#ffffff', roughness: 0.85, metalness: 0, tex: 'stripes', tile: 0.6, palette: ['#d9dadc', '#c3c5c8', '#eeeeef'] },
+  { id: 'wp-stripes-blue', name: 'Listrado azul', category: 'Papel de parede', color: '#ffffff', roughness: 0.85, metalness: 0, tex: 'stripes', tile: 0.6, palette: ['#cbd8e3', '#a9bfd1', '#e9f0f5'] },
+  { id: 'wp-damask-cream', name: 'Damasco creme', category: 'Papel de parede', color: '#ffffff', roughness: 0.85, metalness: 0, tex: 'damask', tile: 0.7, palette: ['#ece3d1', '#d9ccb0', '#f6f0e4'] },
+  { id: 'wp-damask-green', name: 'Damasco verde', category: 'Papel de parede', color: '#ffffff', roughness: 0.85, metalness: 0, tex: 'damask', tile: 0.7, palette: ['#4e6b58', '#3f5a48', '#6a8873'] },
+  { id: 'wp-chevron', name: 'Geométrico chevron', category: 'Papel de parede', color: '#ffffff', roughness: 0.85, metalness: 0, tex: 'chevron', tile: 0.6, palette: ['#e8e3da', '#cfc6b6', '#f5f2ec'] },
+  // Forros e tetos
+  { id: 'ceiling-plaster', name: 'Gesso liso', category: 'Forros', color: '#f6f5f2', roughness: 0.95, metalness: 0, tex: 'none', tile: 1 },
+  { id: 'ceiling-recessed', name: 'Gesso rebaixado (sanca)', category: 'Forros', color: '#ffffff', roughness: 0.9, metalness: 0, tex: 'ceiling', tile: 1.2, palette: ['#f3f2ee', '#dcdad4', '#fbfbf9'] },
+  { id: 'ceiling-wood', name: 'Forro de madeira', category: 'Forros', color: '#ffffff', roughness: 0.55, metalness: 0, tex: 'ripple', tile: 0.5, palette: ['#d0a470', '#9a7448', '#dcb482'] },
+  { id: 'ceiling-decor', name: 'Forro decorativo PVC', category: 'Forros', color: '#ffffff', roughness: 0.6, metalness: 0, tex: 'stripes', tile: 0.4, palette: ['#f0efec', '#dcdbd7', '#fbfaf8'] },
+
   // Vidro
   { id: 'glass-clear', name: 'Vidro incolor', category: 'Vidro', color: '#dff2f6', roughness: 0.04, metalness: 0, tex: 'none', tile: 1, opacity: 0.22, transmissive: true },
   { id: 'glass-smoke', name: 'Vidro fumê', category: 'Vidro', color: '#4b5258', roughness: 0.05, metalness: 0, tex: 'none', tile: 1, opacity: 0.45, transmissive: true },
@@ -135,6 +171,9 @@ export const MATERIAL_CATEGORIES: MatCategory[] = [
   'Cimento e concreto',
   'Metal',
   'Vidro',
+  'Quartzo',
+  'Papel de parede',
+  'Forros',
   'Texturas diversas',
 ]
 

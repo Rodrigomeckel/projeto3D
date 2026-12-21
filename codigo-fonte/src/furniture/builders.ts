@@ -566,6 +566,61 @@ const platform: Builder = (w, h, d) => {
 }
 const step: Builder = (w, h, d) => [B('main', w, h, d, 0, 0, 0), B('accent', w + 0.02, 0.02, d * 0.12, 0, h - 0.02, d / 2 - d * 0.06)]
 
+// ---------- V3: peças adicionais ----------
+const puff: Builder = (w, h) => [C('main', w / 2, w / 2 - 0.02, h * 0.85, 0, 0.04, 0), C('accent', w / 2 + 0.005, w / 2 + 0.005, 0.02, 0, h * 0.88, 0), C('dark', 0.015, 0.015, 0.04, -w * 0.3, 0, 0), C('dark', 0.015, 0.015, 0.04, w * 0.3, 0, 0), C('dark', 0.015, 0.015, 0.04, 0, 0, w * 0.3), C('dark', 0.015, 0.015, 0.04, 0, 0, -w * 0.3)]
+
+const bench: Builder = (w, h, d) => {
+  const parts: Part[] = [B('main', w, 0.06, d, 0, h - 0.06, 0)]
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(B('metal', 0.04, h - 0.06, 0.04, sx * (w / 2 - 0.06), 0, sz * (d / 2 - 0.05)))
+  return parts
+}
+
+const headboard: Builder = (w, h, d) => [B('main', w, h, d, 0, 0, 0), B('accent', w - 0.12, h - 0.25, d + 0.02, 0, 0.12, 0.0), B('dark', 0.05, 0.25, d, -w / 2 + 0.05, 0, 0), B('dark', 0.05, 0.25, d, w / 2 - 0.05, 0, 0)]
+
+const vanityTable: Builder = (w, h, d) => {
+  const parts: Part[] = [B('main', w, 0.035, d, 0, 0.73, 0)]
+  for (const sx of [-1, 1]) parts.push(B('metal', 0.04, 0.73, d - 0.06, sx * (w / 2 - 0.03), 0, 0))
+  parts.push(B('accent', w - 0.3, 0.14, d - 0.08, 0, 0.55, 0))
+  parts.push(B('mirror', w * 0.7, h - 0.85, 0.02, 0, 0.82, -d / 2 + 0.03))
+  parts.push(B('dark', w * 0.7 + 0.04, h - 0.83, 0.015, 0, 0.81, -d / 2 + 0.018))
+  return parts
+}
+
+const tub: Builder = (w, h, d) => [
+  B('white', w, h * 0.55, d, 0, h * 0.45, 0),
+  B('dark', w - 0.1, 0.004, d - 0.1, 0, h * 1.0 + 0.0, 0),
+  B('main', 0.04, h * 0.45, d - 0.06, -w / 2 + 0.04, 0, 0),
+  B('main', 0.04, h * 0.45, d - 0.06, w / 2 - 0.04, 0, 0),
+  C('chrome', 0.012, 0.012, 0.2, 0, h, -d / 2 + 0.06),
+  B('chrome', 0.02, 0.02, 0.12, 0, h + 0.18, -d / 2 + 0.1),
+]
+
+const chandelier: Builder = (w, h) => {
+  const parts: Part[] = [C('dark', 0.004, 0.004, h * 0.45, 0, h * 0.55, 0), C('metal', 0.04, 0.04, 0.03, 0, h - 0.03, 0), C('metal', w / 2, w / 2, 0.012, 0, h * 0.5, 0)]
+  const n = 6
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2
+    parts.push(C('metal', 0.008, 0.008, 0.18, Math.cos(a) * w * 0.45, h * 0.5, Math.sin(a) * w * 0.45))
+    parts.push(S('light', 0.035, 0.05, 0.035, Math.cos(a) * w * 0.45, h * 0.5 + 0.2, Math.sin(a) * w * 0.45))
+  }
+  return parts
+}
+
+const ledStrip: Builder = (w, h, d) => [B('white', w, h, d, 0, 0, 0), B('light', w - 0.02, h * 0.5, d * 0.5, 0, -0.001, 0)]
+
+const cushion: Builder = (w, h, d) => [S('main', w / 2, h / 2, d / 2, 0, h / 2, 0), B('accent', w * 0.9, 0.01, d * 0.9, 0, h * 0.5, 0)]
+
+const wallShelf: Builder = (w, h, d) => [B('main', w, h, d, 0, 0, 0), B('metal', 0.02, 0.1, d * 0.8, -w / 2 + 0.08, -0.1, 0), B('metal', 0.02, 0.1, d * 0.8, w / 2 - 0.08, -0.1, 0)]
+
+const dryer: Builder = (w, h, d) => [
+  B('white', w, h, d, 0, 0, 0),
+  { ...C('dark', w * 0.34, w * 0.34, 0.02, 0, 0, 0), p: [0, h * 0.45, d / 2 + 0.005], r: [Math.PI / 2, 0, 0] },
+  { ...C('glass', w * 0.28, w * 0.28, 0.02, 0, 0, 0), p: [0, h * 0.45, d / 2 + 0.012], r: [Math.PI / 2, 0, 0] },
+  B('metal', w - 0.1, 0.05, 0.005, 0, h - 0.1, d / 2 + 0.002),
+]
+
+const niche: Builder = (w, h, d) => [B('white', w, 0.02, d, 0, 0, 0), B('white', w, 0.02, d, 0, h - 0.02, 0), B('white', 0.02, h, d, -w / 2 + 0.01, 0, 0), B('white', 0.02, h, d, w / 2 - 0.01, 0, 0), B('dark', w - 0.04, h - 0.04, 0.01, 0, 0.02, -d / 2 + 0.005), B('accent', w - 0.04, 0.012, d - 0.02, 0, h * 0.5, 0)]
+
 const curtain: Builder = (w, h, d) => {
   const parts: Part[] = [C('metal', 0.012, 0.012, w + 0.2, 0, h - 0.06, 0, [0, 0, Math.PI / 2])]
   parts[0] = { ...parts[0], p: [0, h - 0.06, 0] }
@@ -644,6 +699,17 @@ export const BUILDERS: Record<string, Builder> = {
   sconce,
   plant,
   painting,
+  puff,
+  bench,
+  headboard,
+  vanityTable,
+  tub,
+  chandelier,
+  ledStrip,
+  cushion,
+  wallShelf,
+  dryer,
+  niche,
   rug,
   rugRunner,
   rugCheck,

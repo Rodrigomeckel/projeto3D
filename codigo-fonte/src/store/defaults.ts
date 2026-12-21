@@ -63,7 +63,7 @@ export const mat = (id: string, extra?: Partial<MatRef>): MatRef => ({ id, ...ex
 export function newDoc(name = 'Meu Apartamento'): ProjectDoc {
   const now = Date.now()
   return {
-    schema: 2,
+    schema: 3,
     id: uid('proj'),
     name,
     createdAt: now,

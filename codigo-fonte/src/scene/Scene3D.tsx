@@ -11,6 +11,7 @@ import { CameraRig } from '../camera/CameraRig'
 import { sceneApi } from './sceneApi'
 import { setMaxAnisotropy } from '../materials/textures'
 import { floorClick } from './interaction'
+import { ItemGizmo } from './ItemGizmo'
 
 function Bridge() {
   const { gl, scene, camera } = useThree()
@@ -46,6 +47,7 @@ function Bridge() {
         <Architecture />
         <Furniture />
       </group>
+      <ItemGizmo />
       {/* chão de interação (fora dos ambientes) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]} onClick={(e) => floorClick(e, null)} visible={false}>
         <planeGeometry args={[400, 400]} />

@@ -126,6 +126,7 @@ function WalkRig() {
   const keys = useRef<Record<string, boolean>>({})
   const vel = useRef(new THREE.Vector3())
   const bob = useRef(0)
+  const tour = useRef<{ pts: THREE.Vector3[]; i: number } | null>(null)
 
   useEffect(() => {
     const s = useStore.getState()
@@ -155,6 +156,60 @@ function WalkRig() {
 
   useFrame((_, dt) => {
     const s = useStore.getState()
+    if (s.walkTour) {
+      if (!tour.current) {
+        const rooms = Object.values(s.doc.rooms)
+        const ops = Object.values(s.doc.openings).filter((o) => o.type === 'door')
+        const pts: THREE.Vector3[] = []
+        const c = (r: (typeof rooms)[number]) => new THREE.Vector3(r.x + r.w / 2, s.walk.eye, r.y + r.d / 2)
+        const doorPos = (o: (typeof ops)[number]) => {
+          const w = s.doc.walls[o.wallId]
+          if (!w) return null
+          const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1
+          const t = o.offset / L
+          return new THREE.Vector3(w.a.x + (w.b.x - w.a.x) * t, s.walk.eye, w.a.y + (w.b.y - w.a.y) * t)
+        }
+        rooms.forEach((r, n) => {
+          const a = c(r)
+          if (n > 0) {
+            const prev = pts[pts.length - 1]
+            let best: THREE.Vector3 | null = null
+            let bd = Infinity
+            for (const o of ops) {
+              const p = doorPos(o)
+              if (p && p.distanceTo(prev) + p.distanceTo(a) < bd) {
+                bd = p.distanceTo(prev) + p.distanceTo(a)
+                best = p
+              }
+            }
+            if (best) pts.push(best)
+          }
+          pts.push(a)
+        })
+        if (pts.length === 0) pts.push(new THREE.Vector3(box.cx, s.walk.eye, box.cz))
+        camera.position.copy(pts[0])
+        tour.current = { pts, i: 1 }
+      }
+      const T = tour.current
+      const target = T.pts[Math.min(T.i, T.pts.length - 1)]
+      const to = target.clone().sub(camera.position)
+      to.y = 0
+      if (to.length() < 0.15) T.i = T.i >= T.pts.length - 1 ? 0 : T.i + 1
+      else {
+        const want = Math.atan2(-to.x, -to.z)
+        const cur = camera.rotation.y
+        let dy = want - cur
+        while (dy > Math.PI) dy -= Math.PI * 2
+        while (dy < -Math.PI) dy += Math.PI * 2
+        camera.rotation.order = 'YXZ'
+        camera.rotation.y = cur + dy * Math.min(1, dt * 2.5)
+        camera.rotation.x = 0
+        if (Math.abs(dy) < 0.6) camera.position.add(to.normalize().multiplyScalar(Math.min(s.walk.speed * 0.8 * dt, to.length())))
+      }
+      camera.position.y = s.walk.eye
+      return
+    }
+    tour.current = null
     const k = keys.current
     const sprint = k['ShiftLeft'] || k['ShiftRight'] ? 1.8 : 1
     const speed = s.walk.speed * sprint

@@ -103,6 +103,7 @@ export function TopBar() {
 
       <input
         ref={fileRef}
+        data-testid="import-json-input"
         type="file"
         accept=".json,application/json"
         className="hidden"

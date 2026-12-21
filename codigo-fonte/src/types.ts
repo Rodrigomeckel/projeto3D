@@ -14,6 +14,10 @@ export interface MatRef {
   color?: string
   roughness?: number
   metalness?: number
+  /** multiplicador da escala da textura (1 = padrão; maior = padrão maior) */
+  scale?: number
+  /** orientação da textura (graus: 0, 90, 180, 270) */
+  rot?: number
 }
 
 export interface Wall {
@@ -101,6 +105,15 @@ export interface Item {
   lightOn?: boolean
   lightIntensity?: number
   lightColor?: string
+  /** temperatura de cor (K); quando definida, substitui lightColor */
+  lightK?: number
+  /** alcance da luz (m) */
+  lightRange?: number
+  lightType?: 'point' | 'spot'
+  /** abertura do foco (graus) */
+  lightAngle?: number
+  /** inclinação do foco em relação à vertical para baixo (graus, + = para a frente do móvel) */
+  lightTilt?: number
 }
 
 export interface SavedView {
@@ -177,7 +190,9 @@ export interface CalcSettings {
 }
 
 export interface ProjectDoc {
-  schema: 2
+  schema: 3
+  /** estilo de interiores aplicado por último (informativo) */
+  appliedStyle?: string
   id: string
   name: string
   createdAt: number

@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Camera, Eye, EyeOff, Footprints, Grid3x3, Home, Layers, Move3d, Ruler, Square } from 'lucide-react'
+import { Camera, Eye, EyeOff, Footprints, Grid3x3, Home, Layers, Move3d, Moon, Ruler, Square, Sun, Rotate3d, Scaling, Ruler as RulerIcon } from 'lucide-react'
+import { useMemo } from 'react'
+import { checkItem } from '../utils/itemCheck'
 import { useStore } from '../store/useStore'
 import { PlanEditor } from '../floorplan/PlanEditor'
 import { Scene3D } from '../scene/Scene3D'
@@ -7,6 +9,7 @@ import { screenToPlane } from '../scene/sceneApi'
 import { placeItem } from '../scene/interaction'
 import { setMode } from '../store/ui'
 import { Slider } from './ui'
+import { confirmStylePreview, cancelStylePreview } from './StylesTab'
 import { exportPNG } from '../export/exporters'
 import { fmtM } from '../utils/geometry'
 
@@ -93,7 +96,7 @@ function CutBar() {
   const set = useStore((s) => s.set)
   const H = useStore((s) => Math.max(2.4, ...Object.values(s.doc.walls).map((w) => w.height)))
   return (
-    <div className="absolute right-3 top-14 z-10 w-72 rounded-xl border border-[var(--line)] bg-[var(--panel)]/90 px-4 py-2.5 backdrop-blur" data-testid="cut-bar">
+    <div className="absolute right-3 top-28 z-10 w-72 rounded-xl border border-[var(--line)] bg-[var(--panel)]/90 px-4 py-2.5 backdrop-blur" data-testid="cut-bar">
       <Slider label="Altura do corte" min={0.3} max={H} step={0.05} value={Math.min(cut, H)} onChange={(v) => set({ cutHeight: v })} fmt={(v) => fmtM(v)} />
       <div className="mt-1.5 flex gap-1.5">
         {[0.5, 1.2, 1.5, 2.1].map((v) => (
@@ -115,13 +118,14 @@ function Overlay3D() {
   const showGrid = useStore((s) => s.showGrid)
   const walk = useStore((s) => s.walk)
   const locked = useStore((s) => s.walkLocked)
+  const tour = useStore((s) => s.walkTour)
   const name = useStore((s) => s.doc.name)
   const showCeil = ceilingOverride !== null ? ceilingOverride : mode === 'walk' || mode === 'render' || mode === 'presentation'
 
   if (mode === 'walk')
     return (
       <>
-        {!locked && (
+        {!locked && !tour && (
           <div className="absolute inset-0 grid place-items-center bg-black/45 backdrop-blur-[2px]">
             <div className="card max-w-sm space-y-3 p-5 text-center">
               <Footprints className="mx-auto text-[var(--accent)]" />
@@ -131,6 +135,9 @@ function Overlay3D() {
               </p>
               <button id="walk-start" className="btn btn-primary mx-auto">
                 Clique para entrar
+              </button>
+              <button className="btn mx-auto" data-testid="tour-start" onClick={() => set({ walkTour: true })}>
+                Tour automático pelos ambientes
               </button>
               <button className="btn mx-auto" onClick={() => setMode('edit')}>
                 Voltar à edição
@@ -145,7 +152,12 @@ function Overlay3D() {
           <div className="w-36">
             <Slider label="Altura dos olhos" min={0.4} max={2.2} step={0.05} value={walk.eye} onChange={(v) => set({ walk: { ...walk, eye: v } })} fmt={(v) => `${v.toFixed(2)} m`} />
           </div>
-          <button className="btn" onClick={() => setMode('edit')}>
+          {tour && (
+            <button className="btn" data-testid="tour-stop" onClick={() => set({ walkTour: false })}>
+              Parar tour
+            </button>
+          )}
+          <button className="btn" onClick={() => { set({ walkTour: false }); setMode('edit') }}>
             Sair
           </button>
         </div>
@@ -183,6 +195,9 @@ function Overlay3D() {
   return (
     <>
       {mode === 'cut' && <CutBar />}
+      <ItemToolbar />
+      <ItemStatus />
+      <StyleBanner />
       <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
         <span className="rounded-md bg-black/40 px-2 py-1 text-[11px] uppercase tracking-wider text-white/60">{mode === 'cut' ? 'Modo corte' : 'Visualização 3D'}</span>
         <ViewBtn title="Vista superior (T)" onClick={() => send('top')}>
@@ -251,3 +266,77 @@ function ViewBtn({ children, onClick, title }: { children: React.ReactNode; onCl
 
 void Square
 void Eye
+
+function ItemToolbar() {
+  const gizmo = useStore((s) => s.gizmo)
+  const showDims = useStore((s) => s.showItemDims)
+  const night = useStore((s) => s.night)
+  const filter = useStore((s) => s.itemFilter)
+  const hidden = useStore((s) => s.hiddenIds)
+  const set = useStore((s) => s.set)
+  const sel = useStore((s) => s.selection)
+  const hasItem = useStore((s) => s.selection.some((id) => !!s.doc.items[id]))
+  const G = (id: 'off' | 'translate' | 'rotate' | 'scale', label: string, icon: React.ReactNode) => (
+    <button data-testid={`gizmo-${id}`} title={label} className={`btn-icon ${gizmo === id ? 'active' : ''}`} onClick={() => set({ gizmo: id })}>
+      {icon}
+    </button>
+  )
+  return (
+    <div className="absolute right-3 top-14 flex flex-col items-end gap-1.5" data-testid="item-toolbar">
+      <div className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[rgba(20,24,33,.88)] p-1">
+        {G('off', 'Sem gizmo', <Square size={14} />)}
+        {G('translate', 'Mover (eixos X, Y e Z)', <Move3d size={14} />)}
+        {G('rotate', 'Girar', <Rotate3d size={14} />)}
+        {G('scale', 'Escalar', <Scaling size={14} />)}
+        <span className="mx-0.5 h-5 w-px bg-white/10" />
+        <button data-testid="toggle-dims" title="Mostrar dimensões dos móveis" className={`btn-icon ${showDims ? 'active' : ''}`} onClick={() => set({ showItemDims: !showDims })}>
+          <RulerIcon size={14} />
+        </button>
+        <button data-testid="toggle-night" title={night ? 'Mudar para dia' : 'Mudar para noite'} className={`btn-icon ${night ? 'active' : ''}`} onClick={() => set({ night: !night })}>
+          {night ? <Moon size={14} /> : <Sun size={14} />}
+        </button>
+      </div>
+      <div className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[rgba(20,24,33,.88)] p-1">
+        <select data-testid="item-filter" className="select !py-0.5 text-[11px]" value={filter} onChange={(e) => set({ itemFilter: e.target.value as typeof filter })} title="Filtrar objetos visíveis">
+          <option value="all">Mostrar tudo</option>
+          <option value="furniture">Só móveis</option>
+          <option value="decor">Só decoração</option>
+          <option value="lighting">Só iluminação</option>
+          <option value="structure">Só estrutura</option>
+        </select>
+        <button data-testid="hide-selected" disabled={!hasItem} title="Ocultar selecionados (sem excluir)" className="btn-icon disabled:opacity-40" onClick={() => set({ hiddenIds: [...hidden, ...sel.filter((id) => !hidden.includes(id))], selection: [] })}>
+          <EyeOff size={14} />
+        </button>
+        <button data-testid="show-hidden" disabled={!hidden.length} title={`Mostrar ${hidden.length} objeto(s) oculto(s)`} className="btn-icon disabled:opacity-40" onClick={() => set({ hiddenIds: [] })}>
+          <Eye size={14} />
+          {hidden.length > 0 && <span className="ml-0.5 text-[10px]">{hidden.length}</span>}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function ItemStatus() {
+  const doc = useStore((s) => s.doc)
+  const sel = useStore((s) => s.selection)
+  const item = sel.length === 1 ? doc.items[sel[0]] : undefined
+  const issues = useMemo(() => (item ? checkItem(doc, item) : []), [doc, item])
+  if (!item) return null
+  return (
+    <div data-testid="item-status" data-ok={issues.length === 0} className={`pointer-events-none absolute bottom-12 left-3 max-w-[420px] rounded-md px-2.5 py-1.5 text-[11.5px] ${issues.length ? 'bg-red-500/80 text-white' : 'bg-emerald-600/75 text-white'}`}>
+      {issues.length ? issues.map((i) => i.text).join(' ') : `${item.name}: posicionamento válido.`}
+    </div>
+  )
+}
+
+function StyleBanner() {
+  const sp = useStore((s) => s.stylePreview)
+  if (sp === null || sp === undefined) return null
+  return (
+    <div data-testid="style-banner" className="absolute bottom-16 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border border-amber-400/40 bg-[#1b1710]/95 px-3 py-2 text-[12px] shadow-xl">
+      <span className="text-amber-200">Pré-visualização de estilo (não confirmada)</span>
+      <button className="btn btn-primary !h-7" data-testid="style-confirm" onClick={() => confirmStylePreview()}>Confirmar</button>
+      <button className="btn !h-7" data-testid="style-cancel" onClick={() => cancelStylePreview()}>Cancelar</button>
+    </div>
+  )
+}

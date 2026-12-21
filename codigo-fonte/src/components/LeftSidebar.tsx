@@ -1,7 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import {
-  Armchair, Bath, BrickWall, Building2, CookingPot, DoorOpen, Eraser, Flower2, Lamp, LayoutGrid, MousePointer2, Paintbrush, PanelTop, Search, Square, SquareDashed, Layers, Wand2, Sofa, BedDouble,
+  Armchair, WashingMachine, Palette, Box, Bath, BrickWall, Building2, CookingPot, DoorOpen, Eraser, Flower2, Lamp, LayoutGrid, MousePointer2, Paintbrush, PanelTop, Search, Square, SquareDashed, Layers, Wand2, Sofa, BedDouble,
 } from 'lucide-react'
+import { StylesTab } from './StylesTab'
+import { ImportedTab } from './ImportedTab'
 import { useStore, type SidebarTab, type Tool } from '../store/useStore'
 import { CATALOG, CATEGORY_LABEL, OPENING_STYLES, type CatCategory, type CatalogItem } from '../furniture/catalog'
 import { getThumb } from '../furniture/thumbs'
@@ -28,9 +30,12 @@ const TABS: Array<{ id: SidebarTab; label: string; icon: ReactNode }> = [
   { id: 'furniture', label: 'Móveis', icon: <Sofa size={18} /> },
   { id: 'kitchen', label: 'Cozinha', icon: <CookingPot size={18} /> },
   { id: 'bathroom', label: 'Banheiro', icon: <Bath size={18} /> },
+  { id: 'laundry', label: 'Lavanderia', icon: <WashingMachine size={18} /> },
   { id: 'lighting', label: 'Iluminação', icon: <Lamp size={18} /> },
   { id: 'decor', label: 'Decoração', icon: <Flower2 size={18} /> },
   { id: 'materials', label: 'Materiais', icon: <Paintbrush size={18} /> },
+  { id: 'styles', label: 'Estilos', icon: <Palette size={18} /> },
+  { id: 'imported', label: 'Importados', icon: <Box size={18} /> },
 ]
 
 export function LeftSidebar() {
@@ -67,9 +72,12 @@ export function LeftSidebar() {
         {tab === 'furniture' && <CatalogTab cats={['sala', 'quarto']} />}
         {tab === 'kitchen' && <CatalogTab cats={['cozinha']} />}
         {tab === 'bathroom' && <CatalogTab cats={['banheiro']} />}
+        {tab === 'laundry' && <CatalogTab cats={['lavanderia']} />}
         {tab === 'lighting' && <CatalogTab cats={['iluminacao']} />}
         {tab === 'decor' && <CatalogTab cats={['decoracao']} />}
         {tab === 'materials' && <MaterialsTab />}
+        {tab === 'styles' && <StylesTab />}
+        {tab === 'imported' && <ImportedTab />}
       </div>
     </aside>
   )
@@ -357,7 +365,7 @@ function SurfaceTab({ slot }: { slot: 'floor' | 'ceiling' }) {
   const mode = useStore((s) => s.mode)
   const rooms = Object.values(doc.rooms)
   const selRooms = selection.filter((id) => doc.rooms[id])
-  const cats: MatCategory[] = slot === 'floor' ? ['Madeira', 'Porcelanato', 'Mármore', 'Granito', 'Cimento e concreto', 'Texturas diversas'] : ['Pintura', 'Madeira', 'Texturas diversas', 'Cimento e concreto']
+  const cats: MatCategory[] = slot === 'floor' ? ['Madeira', 'Porcelanato', 'Mármore', 'Granito', 'Cimento e concreto', 'Texturas diversas'] : ['Pintura', 'Forros', 'Madeira', 'Texturas diversas', 'Cimento e concreto']
   const [cat, setCat] = useState<MatCategory>(cats[0])
   const apply = (m: MatRef) => {
     const ids = selRooms.length ? selRooms : []
@@ -476,7 +484,6 @@ function CatalogTab({ cats, onlySub }: { cats: CatCategory[]; onlySub?: string }
         ))}
         {!visible.length && <p className="col-span-2 py-6 text-center text-[var(--muted)]">Nada encontrado.</p>}
       </div>
-      {cats.includes('sala') && <MyModels />}
       {cats[0] && <p className="mt-3 text-[10.5px] text-[var(--muted)]">Categoria: {cats.map((c) => CATEGORY_LABEL[c]).join(' / ')}</p>}
     </div>
   )
@@ -546,44 +553,3 @@ function MaterialsTab() {
 
 void BedDouble
 void Slider
-
-function MyModels() {
-  useStore((s) => s.customModelsVersion)
-  const set = useStore((s) => s.set)
-  const list = Object.values(CUSTOM)
-  return (
-    <div>
-      <div className="section-title">Meus modelos (GLB/GLTF)</div>
-      <label className="btn w-full cursor-pointer justify-center">
-        <Upload size={14} /> Importar modelo .glb
-        <input
-          type="file"
-          accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
-          className="hidden"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (f) {
-              const m = await importModelFile(f)
-              if (m) set({ placeId: `custom:${m.id}`, tool: 'place' })
-            }
-          }}
-        />
-      </label>
-      <div className="mt-2 space-y-1.5">
-        {list.map((m) => (
-          <div key={m.id} className="flex items-center gap-1.5">
-            <button className="btn flex-1 !justify-between" onClick={() => set({ placeId: `custom:${m.id}`, tool: 'place' })} draggable onDragStart={(e) => e.dataTransfer.setData('application/x-sa3d-item', `custom:${m.id}`)}>
-              <span className="truncate">{m.name}</span>
-              <span className="text-[10px] text-[var(--muted)]">{Math.round(m.w * 100)}×{Math.round(m.d * 100)}×{Math.round(m.h * 100)}</span>
-            </button>
-            <button className="btn-icon !h-7 !w-7" title="Remover da biblioteca" onClick={() => deleteCustomModel(m.id)}>
-              <Trash2 size={13} />
-            </button>
-          </div>
-        ))}
-      </div>
-      <p className="mt-2 text-[10.5px] leading-relaxed text-[var(--muted)]">Os modelos ficam salvos neste navegador. Ao exportar o projeto em JSON eles não vão dentro do arquivo — reimporte-os em outro computador. Prefira GLB com texturas embutidas.</p>
-    </div>
-  )
-}

@@ -1,3 +1,4 @@
+import { checkAllItems } from './itemCheck'
 import type { ProjectDoc, Vec2 } from '../types'
 import { closestOnSegment, dist, wallDir, wallLength } from './geometry'
 import { cross } from './geometry'
@@ -125,6 +126,7 @@ export function validateDoc(d: ProjectDoc): Issue[] {
     const m = 0.5
     const [x0, x1, y0, y1] = [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...ys) - m, Math.max(...ys) + m]
     for (const it of Object.values(d.items)) if (it.x < x0 || it.x > x1 || it.z < y0 || it.z > y1) add('warn', 'item-out', `“${it.name}” está fora do limite do apartamento.`, [it.id])
+    for (const i of checkAllItems(d)) add(i.level, 'item-' + i.code, i.text, i.ids)
     for (const dm of Object.values(d.dims ?? {})) void dm
   }
 

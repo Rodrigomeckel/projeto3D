@@ -13,6 +13,9 @@ export type SidebarTab =
   | 'doors'
   | 'windows'
   | 'floors'
+  | 'laundry'
+  | 'styles'
+  | 'imported'
   | 'ceilings'
   | 'furniture'
   | 'kitchen'
@@ -52,6 +55,17 @@ interface Store {
   wallMode: WallMode
   measureMode: MeasureMode
   cutHeight: number
+  /** mostrar dimensões de todos os móveis no 3D (o selecionado sempre mostra) */
+  showItemDims: boolean
+  /** objetos ocultos temporariamente (não são excluídos) */
+  hiddenIds: string[]
+  itemFilter: 'all' | 'furniture' | 'decor' | 'lighting' | 'structure'
+  /** ferramenta de transformação 3D do móvel selecionado */
+  gizmo: 'off' | 'translate' | 'rotate' | 'scale'
+  /** alterna dia/noite (sobrepõe a hora do projeto) */
+  night: boolean
+  /** estilo em pré-visualização */
+  stylePreview: string | null
   doorStyle: string
   windowStyle: string
   placeId: string | null
@@ -76,6 +90,7 @@ interface Store {
   webglError: string | null
   hint: string
   walkLocked: boolean
+  walkTour: boolean
   customModelsVersion: number
 
   // ----- ações básicas -----
@@ -109,6 +124,12 @@ export const useStore = create<Store>()((set, get) => ({
   wallMode: 'free',
   measureMode: 'distance',
   cutHeight: 1.2,
+  showItemDims: false,
+  hiddenIds: [],
+  itemFilter: 'all',
+  gizmo: 'translate',
+  night: false,
+  stylePreview: null,
   doorStyle: 'door-80',
   windowStyle: 'win-120',
   placeId: null,
@@ -133,6 +154,7 @@ export const useStore = create<Store>()((set, get) => ({
   webglError: null,
   hint: '',
   walkLocked: false,
+  walkTour: false,
   customModelsVersion: 0,
 
   setDoc: (doc, opts) =>

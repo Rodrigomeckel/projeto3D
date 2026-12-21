@@ -12,6 +12,8 @@ export interface CustomModel {
   w: number
   h: number
   d: number
+  category?: string
+  rot?: number
 }
 
 export const CUSTOM: Record<string, CustomModel & { data: ArrayBuffer }> = {}
@@ -56,6 +58,8 @@ export async function importModelFile(file: File): Promise<CustomModel | null> {
     if (maxDim > 50) k = 0.001
     else if (maxDim > 8) k = 0.01
     const rec: ModelRecord = {
+      category: 'Móveis',
+      rot: 0,
       id: uid('m'),
       name: file.name.replace(/\.(glb|gltf)$/i, ''),
       w: Math.max(0.02, size.x * k),
@@ -90,6 +94,8 @@ export function getCustomScene(id: string): Promise<THREE.Group> {
     const rec = CUSTOM[id]
     p = new GLTFLoader().parseAsync(rec.data.slice(0), '').then((g) => {
       const root = new THREE.Group()
+      g.scene.rotation.y = ((rec.rot ?? 0) * Math.PI) / 180
+      g.scene.updateMatrixWorld(true)
       root.add(g.scene)
       // centraliza no plano e apoia a base em y = 0; normaliza para caixa unitária (w=h=d=1)
       const box = new THREE.Box3().setFromObject(g.scene)
@@ -109,4 +115,65 @@ export function getCustomScene(id: string): Promise<THREE.Group> {
     sceneCache.set(id, p)
   }
   return p
+}
+
+/** Atualiza nome, categoria, dimensões e orientação de um modelo importado. */
+export async function updateCustomModel(id: string, patch: Partial<Pick<CustomModel, 'name' | 'category' | 'w' | 'h' | 'd' | 'rot'>>) {
+  const rec = CUSTOM[id]
+  if (!rec) return
+  const next = { ...rec, ...patch }
+  const rotChanged = patch.rot !== undefined && patch.rot !== rec.rot
+  await putModel(next)
+  CUSTOM[id] = next
+  if (rotChanged) sceneCache.delete(id)
+  const S = useStore.getState()
+  S.set({ customModelsVersion: S.customModelsVersion + 1 })
+}
+
+const b64 = (buf: ArrayBuffer) => {
+  const u = new Uint8Array(buf)
+  let s = ''
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000))
+  return btoa(s)
+}
+const unb64 = (s: string) => {
+  const bin = atob(s)
+  const u = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i)
+  return u.buffer
+}
+
+/** Modelos importados usados pelo projeto, embutidos (base64) para exportação completa. */
+export function packModels(catalogIds: string[]) {
+  const ids = [...new Set(catalogIds.filter(isCustom).map(customId))]
+  return ids.filter((i) => CUSTOM[i]).map((i) => ({ id: i, name: CUSTOM[i].name, w: CUSTOM[i].w, h: CUSTOM[i].h, d: CUSTOM[i].d, category: CUSTOM[i].category, rot: CUSTOM[i].rot ?? 0, data: b64(CUSTOM[i].data) }))
+}
+
+export interface PackedModel {
+  id: string
+  name: string
+  w: number
+  h: number
+  d: number
+  category?: string
+  rot?: number
+  data: string
+}
+
+/** Restaura modelos embutidos em um projeto importado (mantém os que já existem). */
+export async function unpackModels(list: unknown): Promise<number> {
+  if (!Array.isArray(list)) return 0
+  let n = 0
+  for (const m of list as PackedModel[]) {
+    if (!m || typeof m.id !== 'string' || typeof m.data !== 'string' || CUSTOM[m.id]) continue
+    const rec: ModelRecord = { id: m.id, name: m.name, w: m.w, h: m.h, d: m.d, category: m.category, rot: m.rot ?? 0, data: unb64(m.data) }
+    await putModel(rec)
+    register(rec)
+    n++
+  }
+  if (n) {
+    const S = useStore.getState()
+    S.set({ customModelsVersion: S.customModelsVersion + 1 })
+  }
+  return n
 }

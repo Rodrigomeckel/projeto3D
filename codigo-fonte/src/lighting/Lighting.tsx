@@ -36,7 +36,9 @@ function LocalEnv({ intensity }: { intensity: number }) {
 }
 
 export function Lighting({ quality }: { quality: 'edit' | 'high' }) {
-  const hour = useStore((s) => s.doc.settings.hour)
+  const night = useStore((s) => s.night)
+  const hour0 = useStore((s) => s.doc.settings.hour)
+  const hour = night ? 22 : hour0 < 18 && hour0 > 6 ? hour0 : hour0
   const sunI = useStore((s) => s.doc.settings.sunIntensity)
   const amb = useStore((s) => s.doc.settings.ambient)
   const walls = useStore((s) => s.doc.walls)

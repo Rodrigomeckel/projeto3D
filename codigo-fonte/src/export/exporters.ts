@@ -1,3 +1,4 @@
+import { packModels, unpackModels } from '../furniture/custom'
 import { withConnections } from '../utils/connections'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
@@ -27,7 +28,7 @@ export function download(blob: Blob, filename: string) {
 }
 
 export function exportJSON(doc: ProjectDoc) {
-  const blob = new Blob([JSON.stringify({ ...withConnections(doc), updatedAt: Date.now() }, null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify({ ...withConnections(doc), updatedAt: Date.now(), models: packModels(Object.values(doc.items).map((i) => i.catalogId)) }, null, 2)], { type: 'application/json' })
   download(blob, `${safeName(doc.name)}.studioarch.json`)
 }
 
@@ -37,11 +38,12 @@ export async function importJSONFile(file: File) {
     const text = await file.text()
     const raw = JSON.parse(text)
     const doc = migrateDoc(raw)
+    const restored = await unpackModels((raw as { models?: unknown }).models)
     // novo id: nunca sobrescreve um projeto existente
     const imported: ProjectDoc = { ...doc, id: uid('proj'), name: doc.name + ' (importado)', updatedAt: Date.now() }
     await saveProject(imported)
     openDoc(imported)
-    S.toast(`Projeto "${doc.name}" importado.`, 'success')
+    S.toast(`Projeto "${doc.name}" importado${restored ? ` (${restored} modelo(s) 3D restaurado(s))` : ''}.`, 'success')
   } catch (e) {
     const msg = e instanceof SyntaxError ? 'O arquivo não é um JSON válido.' : e instanceof Error ? e.message : 'Falha ao importar.'
     S.toast(msg, 'error')

@@ -6,7 +6,7 @@ export function migrateDoc(raw: unknown): ProjectDoc {
   if (!raw || typeof raw !== 'object') throw new Error('O arquivo não contém um projeto válido.')
   const r = raw as Partial<ProjectDoc> & Record<string, unknown>
   if (typeof r.schema !== 'number') throw new Error('Arquivo sem versão de projeto: não parece ter sido exportado pelo Studio Arch 3D.')
-  if (r.schema > 2) throw new Error('Este projeto foi criado em uma versão mais nova do programa.')
+  if (r.schema > 3) throw new Error('Este projeto foi criado em uma versão mais nova do programa.')
   const base = newDoc(typeof r.name === 'string' ? r.name : 'Projeto importado')
   const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, never>) : {})
   const doc: ProjectDoc = {
@@ -20,6 +20,7 @@ export function migrateDoc(raw: unknown): ProjectDoc {
     rooms: obj(r.rooms),
     items: obj(r.items),
     dims: obj(r.dims),
+    appliedStyle: typeof r.appliedStyle === 'string' ? r.appliedStyle : undefined,
     connections: Array.isArray(r.connections) ? r.connections : undefined,
     views: Array.isArray(r.views) ? r.views : [],
     calc: { ...DEFAULT_CALC, ...obj(r.calc), prices: { ...DEFAULT_CALC.prices, ...obj(obj(r.calc).prices) } } as ProjectDoc['calc'],

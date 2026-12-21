@@ -18,6 +18,17 @@ NOVIDADES DA V2
 - Pisos: aba "Pisos" tem agora "Objetos de piso" (tapetes, passadeira, capacho, soleira, tablado, degrau).
 - Salvamento com migracao automatica de projetos antigos (JSON v1 continua abrindo).
 
+NOVIDADES DA V3 (design de interiores)
+- Biblioteca de moveis por categoria (sala, jantar, quartos, cozinha, banheiro, lavanderia, decoracao, iluminacao, pisos).
+- Mover/girar/escalar direto no 3D (gizmo X/Y/Z), medidas editaveis (C/L/A, X/Y/Z, rotacao), cotas do objeto no 3D.
+- Validacao de colocacao: verde = ok, vermelho = problema (parede, sobreposicao, fora do ambiente, porta/janela, flutuando, piso). Apenas avisa.
+- Materiais: pisos, paredes (tinta, papel de parede, revestimentos), tetos/forros, bancadas/quartzo, madeiras, metais; escala e orientacao da textura.
+- Iluminacao: temperatura de cor 2700/3000/4000/5000/6500 K, alcance, tipo (difusa/spot), angulo, direcao; modo Noite.
+- Estilos (10): paleta + materiais + luz; sempre PRE-VISUALIZA e so aplica ao confirmar.
+- Filtros do 3D (so decoracao, so iluminacao, so estrutura), ocultar objeto selecionado.
+- Aba Importados: importe .glb/.gltf, defina nome, categoria, medidas e orientacao; vao dentro do JSON exportado.
+- Passeio virtual com WASD + Tour automatico pelos ambientes.
+
 MODELOS 3D: moveis (Kenney Furniture Kit), arvores/carros/predios (Kenney e Quaternius), todos CC0.
 
 CUIDADOS

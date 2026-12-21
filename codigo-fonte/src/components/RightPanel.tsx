@@ -9,6 +9,7 @@ import { ROOM_TYPES, WALL_KIND_LABEL } from '../store/defaults'
 import type { Item, Opening, Room, RoomType, Wall, WallKind } from '../types'
 import { fmtArea, fmtM, roomArea, roomPerimeter, wallLength, round } from '../utils/geometry'
 import { fmtLen } from '../utils/units'
+import { KELVIN_PRESETS } from '../utils/kelvin'
 import { polyBBox, roomPoly } from '../utils/poly'
 import { sceneApi } from '../scene/sceneApi'
 
@@ -437,9 +438,34 @@ function ItemForm({ item }: { item?: Item }) {
         <Section title="Luz">
           <Toggle label="Acesa" checked={item.lightOn !== false} onChange={(v) => up({ lightOn: v })} />
           <Slider label="Intensidade" min={0} max={10} step={0.1} value={item.lightIntensity ?? cat.light.intensity} onChange={(v) => up({ lightIntensity: v }, `li${item.id}`)} fmt={(v) => v.toFixed(1)} />
-          <Field label="Cor da luz">
-            <input type="color" value={item.lightColor ?? cat.light.color} onChange={(e) => up({ lightColor: e.target.value }, `lc${item.id}`)} />
+          <Field label="Temperatura de cor">
+            <select className="select" data-testid="light-kelvin" value={item.lightK ?? ''} onChange={(e) => up(e.target.value ? { lightK: parseInt(e.target.value) } : { lightK: undefined })}>
+              <option value="">Personalizada (cor)</option>
+              {KELVIN_PRESETS.map((k) => (
+                <option key={k.k} value={k.k}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
           </Field>
+          {!item.lightK && (
+            <Field label="Cor da luz">
+              <input type="color" value={item.lightColor ?? cat.light.color} onChange={(e) => up({ lightColor: e.target.value }, `lc${item.id}`)} />
+            </Field>
+          )}
+          <Field label="Tipo de iluminação">
+            <select className="select" value={item.lightType ?? cat.light.type} onChange={(e) => up({ lightType: e.target.value as 'point' | 'spot' })}>
+              <option value="point">Difusa (pontual)</option>
+              <option value="spot">Focal (spot)</option>
+            </select>
+          </Field>
+          <Slider label="Alcance" min={1} max={15} step={0.5} value={item.lightRange ?? cat.light.distance} onChange={(v) => up({ lightRange: v }, `lr${item.id}`)} fmt={(v) => `${v.toFixed(1)} m`} />
+          {(item.lightType ?? cat.light.type) === 'spot' && (
+            <>
+              <Slider label="Abertura do foco" min={15} max={90} step={1} value={item.lightAngle ?? 57} onChange={(v) => up({ lightAngle: v }, `la${item.id}`)} fmt={(v) => `${v}°`} />
+              <Slider label="Direção (inclinação)" min={-60} max={60} step={1} value={item.lightTilt ?? 0} onChange={(v) => up({ lightTilt: v }, `lt${item.id}`)} fmt={(v) => `${v}°`} />
+            </>
+          )}
         </Section>
       )}
       <Section title="Material principal">
