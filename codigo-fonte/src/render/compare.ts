@@ -5,6 +5,8 @@ import { getMaterialDef } from '../materials/library'
 import { pointInPoly, roomPoly } from '../utils/poly'
 import type { MatRef, ProjectDoc } from '../types'
 import { useRenderUI } from './ui'
+import type { QualityLevel } from '../types'
+import { updateRender } from './actions'
 
 export type VariantSpec =
   | { kind: 'floor'; mat: string }
@@ -12,6 +14,7 @@ export type VariantSpec =
   | { kind: 'wood'; tone: 'light' | 'dark' }
   | { kind: 'light'; k: number }
   | { kind: 'style'; id: string }
+  | { kind: 'quality'; a: QualityLevel; b: QualityLevel }
 
 const isWood = (m?: MatRef) => !!m && getMaterialDef(m.id).category === 'Madeira'
 
@@ -52,6 +55,8 @@ export function buildVariant(doc: ProjectDoc, spec: VariantSpec): ProjectDoc {
       const items = Object.fromEntries(Object.entries(doc.items).map(([k, it]) => [k, it.lightK !== undefined || /luz|plafon|spot|lustre|pendente|arandela|abajur|fita|lumin/i.test(it.catalogId) ? { ...it, lightK: spec.k } : it]))
       return { ...doc, items }
     }
+    case 'quality':
+      return doc
     case 'style': {
       const st = STYLE_BY_ID[spec.id]
       return st ? applyStyleToDoc(doc, st, { walls: true, floors: true, ceilings: true, lights: true, furniture: false, roomIds: [] }) : doc
@@ -73,7 +78,8 @@ export function startCompare(spec: VariantSpec, label: string) {
   unsub = mainStore.subscribe((s) => {
     if (vStore) vStore.setState({ ...s, doc: vStore.getState().doc })
   })
-  useRenderUI.getState().set({ compare: true, compareLabel: label, split: 0.5 })
+  if (spec.kind === 'quality') updateRender({ quality: spec.a })
+  useRenderUI.getState().set({ compare: true, compareLabel: label, split: 0.5, compareQ: spec.kind === 'quality' ? spec.b : null })
 }
 
 export function stopCompare(resetUI = true) {
@@ -81,12 +87,18 @@ export function stopCompare(resetUI = true) {
   unsub = null
   vStore = null
   baseDoc = null
-  if (resetUI) useRenderUI.getState().set({ compare: false, compareLabel: '' })
+  if (resetUI) useRenderUI.getState().set({ compare: false, compareLabel: '', compareQ: null })
 }
 
 /** Confirma: aplica a variante ao projeto (com desfazer). O projeto original só muda aqui. */
 export function applyVariant() {
   if (!vStore) return
+  const cq = useRenderUI.getState().compareQ
+  if (cq) {
+    updateRender({ quality: cq })
+    stopCompare()
+    return
+  }
   const v = vStore.getState().doc
   const S = mainStore.getState()
   S.mutate((d) => ({ ...d, walls: v.walls, rooms: v.rooms, items: v.items }))

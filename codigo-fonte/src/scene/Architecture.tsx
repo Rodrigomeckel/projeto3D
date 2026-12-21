@@ -34,7 +34,7 @@ const WallMesh = memo(function WallMesh({ wall, ext, openings, selected, baseboa
   const selMat = useMemo(() => new THREE.MeshBasicMaterial({ color: SEL, transparent: true, opacity: 0.35, depthWrite: false }), [])
   useEffect(() => () => selMat.dispose(), [selMat])
   return (
-    <group position={[cx, 0, cz]} rotation={[0, rotY, 0]}>
+    <group position={[cx, 0, cz]} rotation={[0, rotY, 0]} userData={{ kind: 'wall', id: wall.id }}>
       <mesh
         geometry={geo}
         material={mats}

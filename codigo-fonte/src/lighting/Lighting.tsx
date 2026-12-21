@@ -8,7 +8,7 @@ import { useStore } from '../store/useStore'
 import { bounds } from '../utils/geometry'
 import { pointInPoly, polyCentroid, roomPoly } from '../utils/poly'
 import { useQuality, useRenderSettings, useSky } from '../render/hooks'
-import { setEnvForCustom } from '../materials/textures'
+import { setEnvForCustom, setGlassType } from '../materials/textures'
 
 RectAreaLightUniformsLib.init()
 
@@ -193,6 +193,7 @@ function WindowLights({ max, sky }: { max: number; sky: ReturnType<typeof useSky
 export function Lighting() {
   const q = useQuality()
   const r = useRenderSettings()
+  useEffect(() => setGlassType(r.glass ?? 'clear'), [r.glass])
   const sky = useSky()
   const sunI = useStore((s) => s.doc.settings.sunIntensity)
   const amb = useStore((s) => s.doc.settings.ambient)

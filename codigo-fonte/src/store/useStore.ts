@@ -63,6 +63,10 @@ export interface Store {
   itemFilter: 'all' | 'furniture' | 'decor' | 'lighting' | 'structure'
   /** ferramenta de transformação 3D do móvel selecionado */
   gizmo: 'off' | 'translate' | 'rotate' | 'scale'
+  /** movimentação em grupo da seleção múltipla (ação explícita) */
+  groupMove: boolean
+  /** colisão ao arrastar: avisa / bloqueia paredes / bloqueia paredes e móveis */
+  collide: 'warn' | 'walls' | 'all'
   /** alterna dia/noite (sobrepõe a hora do projeto) */
   night: boolean
   /** estilo em pré-visualização */
@@ -129,6 +133,8 @@ export const mainStore = create<Store>()((set, get) => ({
   hiddenIds: [],
   itemFilter: 'all',
   gizmo: 'translate',
+  groupMove: false,
+  collide: 'warn',
   night: false,
   stylePreview: null,
   doorStyle: 'door-80',
@@ -231,13 +237,17 @@ export const mainStore = create<Store>()((set, get) => ({
 
   select: (ids, additive) =>
     set((s) => {
-      if (!additive) return { selection: ids }
-      const cur = new Set(s.selection)
-      for (const id of ids) {
-        if (cur.has(id)) cur.delete(id)
-        else cur.add(id)
+      let next = ids
+      if (additive) {
+        const cur = new Set(s.selection)
+        for (const id of ids) {
+          if (cur.has(id)) cur.delete(id)
+          else cur.add(id)
+        }
+        next = [...cur]
       }
-      return { selection: [...cur] }
+      // "Mover grupo" só existe enquanto há 2+ itens selecionados
+      return { selection: next, ...(next.length < 2 && s.groupMove ? { groupMove: false } : {}) }
     }),
 
   toast: (text, kind = 'info') => {

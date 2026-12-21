@@ -11,6 +11,7 @@ Promise.all([import('./store/actions'), import('./utils/validate'), import('./ut
   w.__act = { ...a, ...v, ...g, ...p, ...ra, ...rc }
   w.__rui = ru.useRenderUI
   w.__sceneApi = sa.sceneApi
+  import('./scene/picking').then((pk) => ((window as unknown as { __pick: unknown }).__pick = { ...pk, screenToPlane: sa.screenToPlane }))
 })
 import('./furniture/models').then((m) => ((window as unknown as { __models: unknown }).__models = m))
 

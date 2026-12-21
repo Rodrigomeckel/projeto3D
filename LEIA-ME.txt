@@ -29,6 +29,26 @@ NOVIDADES DA V3 (design de interiores)
 - Aba Importados: importe .glb/.gltf, defina nome, categoria, medidas e orientacao; vao dentro do JSON exportado.
 - Passeio virtual com WASD + Tour automatico pelos ambientes.
 
+NOVIDADES DA V5 (selecao/movimentacao confiavel + ajustes graficos)
+- CAUSA DO BUG DE MOVIMENTACAO (corrigida): (1) o clique atravessava paredes e arrastava o movel escondido atras delas;
+  (2) o arraste usava a SELECAO INTEIRA (ate paredes/ambientes); (3) o arraste podia ficar preso se o mouse fosse solto
+  fora da janela; (4) o gizmo e o arraste manual disputavam o mesmo clique.
+- Selecao por raio proprio: o primeiro objeto VISIVEL sob o cursor vence; paredes e aberturas bloqueiam moveis atras delas.
+- Clique simples seleciona so o clicado; Ctrl/Shift+clique soma/remove (sem arrastar). Arrastar um movel move SOMENTE ele,
+  mesmo que ja houvesse outros selecionados. Nunca move paredes ou outros comodos.
+- Grupo: selecione 2+ moveis e clique "Mover grupo" (barra do 3D): arraste ou use o gizmo de grupo; distancias mantidas.
+- Arraste ancorado no ponto clicado (sem salto), no plano da altura do clique; Esc cancela e restaura a posicao;
+  pointerup perdido / janela sem foco encerram o arraste. Undo/Redo: um passo por arraste.
+- Colisao configuravel (barra do 3D): so avisar / bloquear paredes / bloquear paredes e moveis. Decoracao sobre moveis e
+  cadeira sob a mesa continuam permitidas no modo "so avisar" e em "paredes".
+- Planta 2D: o mesmo vale para moveis (arrastar um movel move so ele; Ctrl/Shift so altera a selecao).
+- Qualidade: Economico, Medio, Alto, Ultra e CINEMATOGRAFICO (AO maximo, mais sombras de luminarias, reflexos 2048,
+  32 amostras na exportacao). Medio agora tem AO leve (contato movel/piso).
+- Vidro das janelas: transparente / fume / refletivo / fosco (aba Iluminacao). Sem refracao real.
+- Fotografia por ambiente (aba Cameras): sala, cozinha, quarto, banheiro, fachada, panoramica.
+- Comparar qualidades (aba Comparar): ex.: Normal x Realista x Cinematografico, cada lado com as configuracoes reais.
+LIMITES V5: nuvens volumetricas e refracao de vidro NAO implementadas; sem ray tracing/GI real; texturas procedurais.
+
 NOVIDADES DA V4 (renderizacao e apresentacao) - botao "Render" na barra superior
 - Painel lateral com abas: CAMERAS, ILUMINACAO, MATERIAIS, FOTO, QUALIDADE, COMPARAR, EXPORTACAO.
 - Motor: WebGL 2 com pos-processamento (oclusao de ambiente N8AO, suavizacao SMAA, tone mapping ACES/AgX/Neutro,

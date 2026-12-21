@@ -42,7 +42,7 @@ export function webpSupported(): boolean {
   }
 }
 
-const ORDER: QualityLevel[] = ['fast', 'medium', 'high', 'ultra']
+const ORDER: QualityLevel[] = ['fast', 'medium', 'high', 'ultra', 'cinematic']
 /** A exportação usa pelo menos o nível médio (precisa do pós-processamento para o tone mapping). */
 export function exportQuality(): { cfg: QualityCfg; level: QualityLevel } {
   const r = useStore.getState().doc.render ?? DEFAULT_RENDER

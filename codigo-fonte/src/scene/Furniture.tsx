@@ -7,6 +7,8 @@ import { buildParts, mergeBySlot, type Slot } from '../furniture/builders'
 import { getFixedMaterial, getThreeMaterial } from '../materials/textures'
 import { DEG } from '../utils/geometry'
 import { beginItemDrag, entityClick } from './interaction'
+import { pickAt } from './picking'
+import { isGizmoHot } from './gizmoState'
 import { CUSTOM, getCustomScene, isCustom, customId } from '../furniture/custom'
 import { checkItem } from '../utils/itemCheck'
 import { Html } from '@react-three/drei'
@@ -50,13 +52,25 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims, shadow }: { 
   useEffect(() => () => geos.forEach((g) => g.dispose()), [geos])
   const main = useMemo(() => getThreeMaterial(item.mat, 'object'), [item.mat])
   const accent = useMemo(() => getThreeMaterial(item.mat2 ?? item.mat, 'object'), [item.mat, item.mat2])
+  // Só age se ESTE item for o primeiro objeto realmente visível sob o cursor (paredes bloqueiam).
+  const mine = (e: { nativeEvent: MouseEvent | PointerEvent }) => {
+    const p = pickAt(e.nativeEvent.clientX, e.nativeEvent.clientY)
+    return !!p && p.kind === 'item' && p.id === item.id
+  }
   const dragStart = (e: Parameters<typeof beginItemDrag>[1]) => {
     const s = useStore.getState()
     if (s.tool !== 'select' || e.button !== 0) return
+    if (e.shiftKey || e.ctrlKey || e.metaKey) return // modificadores só alteram a seleção (no clique)
+    if (isGizmoHot()) return // o gizmo está sendo usado: não competir com ele
+    if (!mine(e)) return
     e.stopPropagation()
-    const ids = s.selection.includes(item.id) ? s.selection : [item.id]
-    if (!s.selection.includes(item.id)) s.select([item.id], e.shiftKey)
-    beginItemDrag(ids, e, item.id)
+    const grouped = s.groupMove && s.selection.length > 1 && s.selection.includes(item.id)
+    if (!grouped && !(s.selection.length === 1 && s.selection[0] === item.id)) s.select([item.id])
+    beginItemDrag(item.id, e)
+  }
+  const click = (e: Parameters<typeof entityClick>[0]) => {
+    if (!mine(e)) return
+    entityClick(e, item.id, 'item')
   }
   const sky = useSky()
   const night = sky.night > 0.5
@@ -66,7 +80,7 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims, shadow }: { 
   void emissiveScale
   return (
     <group position={[item.x, item.elev, item.z]} rotation={[0, item.rot * DEG, 0]}>
-      <group onClick={(e) => entityClick(e, item.id, 'item')} onPointerDown={dragStart} userData={{ kind: 'item', id: item.id }}>
+      <group onClick={click} onPointerDown={dragStart} userData={{ kind: 'item', id: item.id }}>
         {custom && <CustomBody item={item} />}
         {glb && <primitive object={glb} />}
         {[...geos.entries()].map(([slot, g]) => {

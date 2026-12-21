@@ -24,6 +24,8 @@ interface RenderUI {
   busy: null | { label: string; progress: number; cancel: boolean }
   // comparação
   compare: boolean
+  /** nível de qualidade da camada "variante" na comparação de qualidade */
+  compareQ: import('../types').QualityLevel | null
   compareDoc: any | null
   compareLabel: string
   split: number
@@ -51,6 +53,7 @@ export const useRenderUI = create<RenderUI>()((set) => ({
   exporting: false,
   busy: null,
   compare: false,
+  compareQ: null,
   compareDoc: null,
   compareLabel: '',
   split: 0.5,

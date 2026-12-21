@@ -533,6 +533,17 @@ export function getThreeMaterial(
   return m
 }
 
+/** Aplica o tipo de vidro ao material compartilhado (janelas e móveis). Sem refração real: tonalidade, opacidade e reflexo. */
+export function setGlassType(t: 'clear' | 'smoke' | 'reflective' | 'frosted') {
+  const g = getFixedMaterial('glass') as THREE.MeshPhysicalMaterial
+  const P = { clear: ['#cfe9ef', 0.22, 0.03, 0, 1.6], smoke: ['#3a4047', 0.55, 0.04, 0, 1.4], reflective: ['#9fb7c4', 0.4, 0.02, 0.6, 2.6], frosted: ['#e8f1f3', 0.6, 0.55, 0, 1.0] }[t] as [string, number, number, number, number]
+  g.color.set(P[0])
+  g.opacity = P[1]
+  g.roughness = P[2]
+  g.metalness = P[3]
+  g.envMapIntensity = P[4]
+}
+
 /** Materiais fixos para peças auxiliares (puxadores, telas, vidros...). */
 const fixedCache = new Map<string, THREE.Material>()
 export function getFixedMaterial(slot: string): THREE.Material {

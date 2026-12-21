@@ -15,6 +15,21 @@ import { updateItem } from '../store/actions'
 
 const KIND_LABEL: Record<SavedCamera['kind'], string> = { panoramica: 'Visão panorâmica', interna: 'Perspectiva interna', externa: 'Perspectiva externa', superior: 'Vista superior', isometrica: 'Vista isométrica', detalhe: 'Close de detalhes', ambiente: 'Vista de ambiente' }
 
+const SHOOTS = [
+  { id: 'sala', label: 'Sala', match: /sala|estar|jantar|living/i, focal: 20, h: 1.2, ev: 0.1, shift: 0.08, tip: 'Grande angular moderada (20 mm), altura do olhar sentado, verticais corrigidas.' },
+  { id: 'cozinha', label: 'Cozinha', match: /cozinha|copa/i, focal: 22, h: 1.35, ev: 0.15, shift: 0.06, tip: '22 mm a 1,35 m: bancadas e armários alinhados.' },
+  { id: 'quarto', label: 'Quarto', match: /quarto|su[ií]te|dormit/i, focal: 20, h: 1.1, ev: 0, shift: 0.06, tip: '20 mm a 1,10 m, exposição neutra para tons suaves.' },
+  { id: 'banheiro', label: 'Banheiro', match: /banheiro|lavabo|wc/i, focal: 16, h: 1.3, ev: 0.2, shift: 0.05, tip: '16 mm: ambiente pequeno, ganha profundidade.' },
+  { id: 'fachada', label: 'Fachada', match: /./, focal: 28, h: 1.6, ev: 0, shift: 0.1, tip: 'Vista externa com lente 28 mm e correção vertical.' },
+  { id: 'panoramica', label: 'Panorâmica', match: /./, focal: 14, h: 1.5, ev: 0, shift: 0, tip: 'Ultra grande angular (14 mm) enquadrando o conjunto.' },
+] as const
+
+function levelCameraKeepShift(shift: number) {
+  const a = readAngles()
+  if (a) setAngles({ pitch: Math.max(-12, Math.min(6, a.pitch)) })
+  useRenderUI.getState().set({ shift })
+}
+
 // ============================================================ CÂMERAS
 export function CamerasTab() {
   const ui = useRenderUI()
@@ -41,6 +56,24 @@ export function CamerasTab() {
     setRoomId(id)
     setKind('ambiente')
     setName(`${r.name} — visão geral`)
+  }
+  const shoot = (sh: (typeof SHOOTS)[number]) => {
+    if (sh.id === 'fachada' || sh.id === 'panoramica') {
+      send(sh.id === 'fachada' ? 'facade' : 'fit')
+    } else {
+      const r = rooms.find((x) => sh.match.test(x.name))
+      if (!r) return useStore.getState().toast(`Nenhum ambiente “${sh.label.toLowerCase()}” encontrado (procuro pelo nome do ambiente).`, 'info')
+      // canto oposto à diagonal: câmera junto à parede, na altura da fotografia, mirando o centro
+      const c = { x: r.x + r.w / 2, z: r.y + r.d / 2 }
+      const cx = r.x + (r.w > r.d ? 0.35 : r.w * 0.2)
+      const cz = r.y + r.d - 0.35
+      applyPose({ position: [cx, sh.h, cz], target: [c.x + (c.x - cx) * 0.2, sh.h * 0.72, c.z] })
+      setRoomId(r.id)
+      setKind('ambiente')
+      setName(`${r.name} — ${sh.label}`)
+    }
+    ui.set({ focal: sh.focal, camEv: sh.ev, shift: sh.shift, camDof: false })
+    setTimeout(() => levelCameraKeepShift(sh.shift), 150)
   }
   const detail = () => {
     const it = doc.items[sel[0]]
@@ -74,6 +107,16 @@ export function CamerasTab() {
             ))}
           </select>
         </div>
+      </div>
+
+      <div>
+        <div className="section-title">Fotografia por ambiente</div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {SHOOTS.map((sh) => (
+            <button key={sh.id} data-testid={`shoot-${sh.id}`} className="btn justify-center text-[11px]" title={sh.tip} onClick={() => shoot(sh)}>{sh.label}</button>
+          ))}
+        </div>
+        <p className="mt-1 text-[10px] text-[var(--muted)]">Posiciona a câmera num canto do ambiente (ou fora, na fachada) com lente, altura e exposição de fotografia profissional.</p>
       </div>
 
       <div>
@@ -257,6 +300,14 @@ export function LightTab() {
             <label className="label !mb-0 flex-1 whitespace-nowrap">Cor do horizonte (neblina)</label>
             <input type="color" className="h-7 w-10 cursor-pointer rounded border border-white/10 bg-transparent" value={r.horizon} onChange={(e) => updateRender({ horizon: e.target.value })} />
           </div>
+          <Field label="Vidro das janelas">
+            <select className="select" data-testid="glass-type" value={r.glass ?? 'clear'} onChange={(e) => updateRender({ glass: e.target.value as import('../types').GlassType })}>
+              <option value="clear">Transparente</option>
+              <option value="smoke">Fumê</option>
+              <option value="reflective">Refletivo</option>
+              <option value="frosted">Fosco (jateado)</option>
+            </select>
+          </Field>
           <button className="btn w-full justify-center" data-testid="render-night" onClick={() => set({ night: !night })}>
             {night ? <Sun size={14} /> : <Moon size={14} />} {night ? 'Voltar ao horário do dia' : 'Cenário noturno (22:00)'}
           </button>

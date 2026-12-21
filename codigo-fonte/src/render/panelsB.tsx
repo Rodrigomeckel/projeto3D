@@ -5,6 +5,7 @@ import { Field, Row, Slider, Toggle } from '../components/ui'
 import { MATERIALS } from '../materials/library'
 import { STYLES } from '../styles/interiorStyles'
 import type { PanoPoint, QualityLevel } from '../types'
+import type { GlassType } from '../types'
 import { listRenders, removeRender, getRender, type RenderRecord } from '../projects/db'
 import { PHOTO_PRESETS } from './presets'
 import { QUALITY } from './presets'
@@ -52,14 +53,14 @@ export function QualityTab() {
       requestAnimationFrame(f)
     })
     const fps = (n / (performance.now() - t0)) * 1000
-    const rec: QualityLevel = fps > 50 ? (r.quality === 'ultra' ? 'ultra' : 'high') : fps > 28 ? 'medium' : 'fast'
+    const rec: QualityLevel = fps > 50 ? (r.quality === 'ultra' || r.quality === 'cinematic' ? 'ultra' : 'high') : fps > 28 ? 'medium' : 'fast'
     setBench(`${fps.toFixed(0)} quadros/s no nível ${QUALITY[r.quality].label}. Recomendado: ${QUALITY[rec].label}.`)
   }
   return (
     <div className="space-y-3" data-testid="tab-quality">
       <div className="section-title !mt-0">Nível de qualidade</div>
       <div className="space-y-1.5">
-        {(['fast', 'medium', 'high', 'ultra'] as QualityLevel[]).map((q) => (
+        {(['fast', 'medium', 'high', 'ultra', 'cinematic'] as QualityLevel[]).map((q) => (
           <button key={q} data-testid={`q-${q}`} onClick={() => updateRender({ quality: q })} className={`card w-full p-2 text-left ${r.quality === q ? '!border-[var(--accent)] ring-1 ring-[var(--accent)]' : ''}`}>
             <div className="text-[12.5px] font-medium text-white/90">{QUALITY[q].label} {info.rec === q && <span className="ml-1 rounded bg-emerald-500/20 px-1.5 text-[9.5px] text-emerald-300">recomendado p/ seu equipamento</span>}</div>
             <div className="text-[10.5px] text-[var(--muted)]">{QUALITY[q].desc}</div>
@@ -345,10 +346,12 @@ export function CompareTab() {
   const [style, setStyle] = useState('minimalista')
   const [tone, setTone] = useState<'light' | 'dark'>('light')
   const [k, setK] = useState(4000)
+  const [qa, setQa] = useState<QualityLevel>('fast')
+  const [qb, setQb] = useState<QualityLevel>('cinematic')
   const floors = MATERIALS.filter((m) => ['Madeira', 'Mármore', 'Granito', 'Porcelanato', 'Cimento e concreto', 'Quartzo'].includes(m.category as string))
   const start = () => {
-    const spec: VariantSpec = kind === 'floor' ? { kind, mat } : kind === 'wall' ? { kind, mat } : kind === 'wood' ? { kind, tone } : kind === 'light' ? { kind, k } : { kind, id: style }
-    const label = kind === 'floor' ? 'Piso alternativo' : kind === 'wall' ? 'Parede alternativa' : kind === 'wood' ? `Madeira ${tone === 'light' ? 'clara' : 'escura'}` : kind === 'light' ? `Luz ${k} K` : `Estilo ${STYLES.find((s) => s.id === style)?.name}`
+    const spec: VariantSpec = kind === 'floor' ? { kind, mat } : kind === 'wall' ? { kind, mat } : kind === 'wood' ? { kind, tone } : kind === 'light' ? { kind, k } : kind === 'quality' ? { kind, a: qa, b: qb } : { kind: 'style', id: style }
+    const label = kind === 'floor' ? 'Piso alternativo' : kind === 'wall' ? 'Parede alternativa' : kind === 'wood' ? `Madeira ${tone === 'light' ? 'clara' : 'escura'}` : kind === 'light' ? `Luz ${k} K` : kind === 'quality' ? `${QUALITY[qb].label}` : `Estilo ${STYLES.find((s) => s.id === style)?.name}`
     startCompare(spec, label)
   }
   return (
@@ -362,6 +365,7 @@ export function CompareTab() {
           <option value="wood">Madeira clara × escura</option>
           <option value="light">Temperatura da iluminação</option>
           <option value="style">Outro estilo de decoração</option>
+          <option value="quality">Qualidade: Normal × Realista × Cinematográfico</option>
         </select>
       </Field>
       {kind === 'floor' && (
@@ -398,6 +402,23 @@ export function CompareTab() {
             ))}
           </select>
         </Field>
+      )}
+      {kind === 'quality' && (
+        <div className="space-y-2">
+          <Row>
+            <Field label="Esquerda (original)">
+              <select className="select" data-testid="cmp-qa" value={qa} onChange={(e) => setQa(e.target.value as QualityLevel)}>
+                {(['fast', 'medium', 'high', 'ultra', 'cinematic'] as QualityLevel[]).map((l) => <option key={l} value={l}>{l === 'fast' ? 'Normal (Econômico)' : l === 'high' ? 'Realista (Alto)' : QUALITY[l].label}</option>)}
+              </select>
+            </Field>
+            <Field label="Direita (variante)">
+              <select className="select" data-testid="cmp-qb" value={qb} onChange={(e) => setQb(e.target.value as QualityLevel)}>
+                {(['fast', 'medium', 'high', 'ultra', 'cinematic'] as QualityLevel[]).map((l) => <option key={l} value={l}>{l === 'fast' ? 'Normal (Econômico)' : l === 'high' ? 'Realista (Alto)' : QUALITY[l].label}</option>)}
+              </select>
+            </Field>
+          </Row>
+          <p className="text-[10px] text-[var(--muted)]">Cada lado usa as configurações reais do nível (resolução, sombras, AO, reflexos, bloom, DOF). “Aplicar” adota o nível da direita.</p>
+        </div>
       )}
       {kind === 'style' && (
         <Field label="Estilo">

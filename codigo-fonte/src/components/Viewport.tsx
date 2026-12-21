@@ -280,6 +280,9 @@ function ItemToolbar() {
   const set = useStore((s) => s.set)
   const sel = useStore((s) => s.selection)
   const hasItem = useStore((s) => s.selection.some((id) => !!s.doc.items[id]))
+  const nItems = useStore((s) => s.selection.filter((id) => !!s.doc.items[id]).length)
+  const groupMove = useStore((s) => s.groupMove)
+  const collide = useStore((s) => s.collide)
   const G = (id: 'off' | 'translate' | 'rotate' | 'scale', label: string, icon: React.ReactNode) => (
     <button data-testid={`gizmo-${id}`} title={label} className={`btn-icon ${gizmo === id ? 'active' : ''}`} onClick={() => set({ gizmo: id })}>
       {icon}
@@ -298,6 +301,16 @@ function ItemToolbar() {
         </button>
         <button data-testid="toggle-night" title={night ? 'Mudar para dia' : 'Mudar para noite'} className={`btn-icon ${night ? 'active' : ''}`} onClick={() => set({ night: !night })}>
           {night ? <Moon size={14} /> : <Sun size={14} />}
+        </button>
+      </div>
+      <div className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[rgba(20,24,33,.88)] p-1">
+        <select data-testid="collide-mode" className="select !py-0.5 text-[11px]" value={collide} onChange={(e) => set({ collide: e.target.value as typeof collide })} title="Colisão ao arrastar móveis">
+          <option value="warn">Colisão: só avisar</option>
+          <option value="walls">Colisão: bloquear paredes</option>
+          <option value="all">Colisão: paredes e móveis</option>
+        </select>
+        <button data-testid="group-move" disabled={nItems < 2} title={nItems < 2 ? 'Selecione 2 ou mais móveis (Ctrl/Shift+clique) para mover em grupo' : 'Mover os móveis selecionados juntos (gizmo de grupo e arraste)'} className={`btn !h-7 !px-2 text-[11px] disabled:opacity-40 ${groupMove ? 'btn-primary' : ''}`} onClick={() => set({ groupMove: !groupMove })}>
+          {groupMove ? `Grupo ativo (${nItems})` : 'Mover grupo'}
         </button>
       </div>
       <div className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[rgba(20,24,33,.88)] p-1">

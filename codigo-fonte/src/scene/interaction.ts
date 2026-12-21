@@ -8,6 +8,7 @@ import { CATALOG_BY_ID } from '../furniture/catalog'
 import { makeItem } from '../store/defaults'
 import { snapItemPosition } from '../utils/placement'
 import { CUSTOM, customId, isCustom } from '../furniture/custom'
+import { checkItem } from '../utils/itemCheck'
 
 const S = () => useStore.getState()
 
@@ -82,62 +83,164 @@ export function placeItem(catalogId: string, x: number, z: number): string | nul
 }
 
 // ---------------------------------------------------------------- arraste de móveis na cena 3D
+// Regras: o arraste move SOMENTE os itens listados em `ids` (nunca paredes/ambientes/outros objetos).
+// A seleção múltipla só se move junta quando o usuário ativa explicitamente "Mover grupo".
 interface DragState {
   ids: string[]
-  start: { x: number; z: number }
+  primary: string
   base: ReturnType<typeof S>['doc']
+  anchor: { x: number; z: number }
+  planeY: number
   moved: boolean
   px: number
   py: number
-  height: number
+  took: boolean
 }
 let drag: DragState | null = null
 
-export function beginItemDrag(ids: string[], e: ThreeEvent<PointerEvent>, itemId: string) {
+export const isDragging = () => !!drag
+
+function detach() {
+  window.removeEventListener('pointermove', onMove)
+  window.removeEventListener('pointerup', onUp)
+  window.removeEventListener('pointercancel', onCancel)
+  window.removeEventListener('keydown', onKey, true)
+  window.removeEventListener('blur', onCancel)
+}
+
+/** Itens que se movem junto com o item pressionado. */
+export function dragTargets(primary: string): string[] {
   const s = S()
-  const it = s.doc.items[itemId]
+  if (s.groupMove && s.selection.length > 1 && s.selection.includes(primary)) {
+    const ids = s.selection.filter((id) => !!s.doc.items[id])
+    if (ids.includes(primary)) return ids
+  }
+  return [primary]
+}
+
+export function beginItemDrag(primary: string, e: ThreeEvent<PointerEvent>) {
+  const s = S()
+  if (drag) cancelDrag() // nunca deixa um arraste anterior vivo
+  const it = s.doc.items[primary]
   if (!it) return
-  const hit = screenToPlane(e.clientX, e.clientY, 0)
+  const planeY = Math.max(0, e.point.y)
+  const hit = screenToPlane(e.clientX, e.clientY, planeY)
   if (!hit) return
-  drag = { ids, start: { x: hit.x - it.x, z: hit.z - it.z }, base: s.doc, moved: false, px: e.clientX, py: e.clientY, height: 0 }
+  // ponto de ancoragem: posição exata do clique relativa ao objeto (sem salto para o centro)
+  drag = { ids: dragTargets(primary), primary, base: s.doc, anchor: { x: hit.x - it.x, z: hit.z - it.z }, planeY, moved: false, px: e.clientX, py: e.clientY, took: false }
   s.set({ dragging: true })
   window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp, { once: true })
-  void itemId
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onCancel)
+  window.addEventListener('keydown', onKey, true)
+  window.addEventListener('blur', onCancel)
 }
+
+function onKey(ev: KeyboardEvent) {
+  if (ev.key === 'Escape') {
+    ev.preventDefault()
+    ev.stopPropagation()
+    cancelDrag()
+  }
+}
+
+function blocked(base: ReturnType<typeof S>['doc'], ids: string[], dx: number, dz: number, mode: 'warn' | 'walls' | 'all'): boolean {
+  if (mode === 'warn') return false
+  const items = { ...base.items }
+  for (const id of ids) items[id] = { ...base.items[id], x: base.items[id].x + dx, z: base.items[id].z + dz }
+  const doc = { ...base, items }
+  for (const id of ids) {
+    for (const i of checkItem(doc, items[id])) {
+      if (i.code === 'wall') return true
+      if (mode === 'all' && i.code === 'overlap') return true
+    }
+  }
+  return false
+}
+
+let lastOk = { dx: 0, dz: 0 }
 
 function onMove(ev: PointerEvent) {
   if (!drag) return
+  if (ev.buttons === 0) return finishDrag() // pointerup perdido: encerra em vez de seguir o cursor
   const s = S()
   if (!drag.moved) {
     if (Math.hypot(ev.clientX - drag.px, ev.clientY - drag.py) < 4) return
     drag.moved = true
+    drag.took = true
+    lastOk = { dx: 0, dz: 0 }
     s.checkpoint()
   }
-  const hit = screenToPlane(ev.clientX, ev.clientY, 0)
+  const hit = screenToPlane(ev.clientX, ev.clientY, drag.planeY)
   if (!hit) return
-  const primaryId = drag.ids[0]
-  const baseItem = drag.base.items[primaryId]
+  const d = drag
+  const baseItem = d.base.items[d.primary]
   if (!baseItem) return
-  let nx = hit.x - drag.start.x
-  let nz = hit.z - drag.start.z
-  const snapped = snapItemPosition(drag.base, baseItem, nx, nz, ev.altKey)
-  nx = snapped.x
-  nz = snapped.z
-  moveEntities(drag.ids, nx - baseItem.x, nz - baseItem.z, drag.base, { transient: true })
-  if (drag.ids.length === 1 && snapped.magnet && snapped.rot !== baseItem.rot) {
-    s.mutate((d) => (d.items[primaryId] ? { ...d, items: { ...d.items, [primaryId]: { ...d.items[primaryId], rot: snapped.rot } } } : d), { transient: true })
-  } else if (drag.ids.length === 1 && !snapped.magnet) {
-    s.mutate((d) => (d.items[primaryId] && d.items[primaryId].rot !== baseItem.rot ? { ...d, items: { ...d.items, [primaryId]: { ...d.items[primaryId], rot: baseItem.rot } } } : d), { transient: true })
-  }
+  const snapped = snapItemPosition(d.base, baseItem, hit.x - d.anchor.x, hit.z - d.anchor.z, ev.altKey)
+  let dx = snapped.x - baseItem.x
+  let dz = snapped.z - baseItem.z
+  let rot: number | null = d.ids.length === 1 ? (snapped.magnet ? snapped.rot : baseItem.rot) : null
+  if (blocked(d.base, d.ids, dx, dz, s.collide)) {
+    dx = lastOk.dx
+    dz = lastOk.dz
+    rot = d.ids.length === 1 ? baseItem.rot : null
+  } else lastOk = { dx, dz }
+  const ids = d.ids
+  s.mutate(
+    (cur) => {
+      const items = { ...cur.items }
+      for (const id of ids) {
+        const o = d.base.items[id]
+        if (!o || !cur.items[id]) continue
+        items[id] = { ...cur.items[id], x: round(o.x + dx), z: round(o.z + dz), ...(id === d.primary && rot !== null ? { rot } : {}) }
+      }
+      return { ...cur, items }
+    },
+    { transient: true },
+  )
+}
+
+function finishDrag() {
+  detach()
+  const s = S()
+  const d = drag
+  drag = null
+  if (d?.took) s.endGesture()
+  s.set({ dragging: false })
 }
 
 function onUp() {
-  window.removeEventListener('pointermove', onMove)
+  finishDrag()
+}
+
+/** Esc / cancelamento: restaura exatamente a posição original. */
+export function cancelDrag() {
+  detach()
   const s = S()
-  if (drag?.moved) s.endGesture()
+  const d = drag
   drag = null
+  if (d?.took) {
+    s.mutate(
+      (cur) => {
+        const items = { ...cur.items }
+        for (const id of d.ids) if (d.base.items[id] && cur.items[id]) items[id] = { ...cur.items[id], x: d.base.items[id].x, z: d.base.items[id].z, rot: d.base.items[id].rot }
+        return { ...cur, items }
+      },
+      { transient: true },
+    )
+    s.endGesture()
+    // remove o checkpoint criado no início do gesto (nada mudou de fato)
+    const st = S()
+    if (st.past.length && st.past[st.past.length - 1] !== st.doc) {
+      const prev = st.past[st.past.length - 1]
+      if (JSON.stringify(prev.items) === JSON.stringify(st.doc.items)) S().set({ past: st.past.slice(0, -1) })
+    }
+  }
   s.set({ dragging: false })
+}
+
+function onCancel() {
+  cancelDrag()
 }
 
 export { snapTo, wallLength }

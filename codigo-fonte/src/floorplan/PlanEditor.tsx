@@ -759,9 +759,19 @@ export function PlanEditor() {
     }
     if (hit) {
       const additive = e.shiftKey || e.ctrlKey || e.metaKey
-      if (!S.selection.includes(hit.id)) S.select([hit.id], additive)
-      else if (additive) S.select([hit.id], true)
-      const ids = useStore.getState().selection
+      if (additive) {
+        // Ctrl/Shift só altera a seleção; não inicia arraste (evita mover outros objetos sem querer)
+        S.select([hit.id], true)
+        redraw()
+        return
+      }
+      const grouped = hit.kind === 'item' && S.groupMove && S.selection.length > 1 && S.selection.includes(hit.id)
+      if (hit.kind === 'item' && !grouped) {
+        // arraste de um móvel move SOMENTE ele
+        if (!(S.selection.length === 1 && S.selection[0] === hit.id)) S.select([hit.id])
+      } else if (!S.selection.includes(hit.id)) S.select([hit.id])
+      let ids = useStore.getState().selection
+      if (hit.kind === 'item' && grouped) ids = ids.filter((i) => !!S.doc.items[i])
       if (!ids.length) return
       if (hit.kind === 'opening') {
         dragMode.current = { type: 'opening', ids: [hit.id], base: S.doc, start: raw, moved: false }

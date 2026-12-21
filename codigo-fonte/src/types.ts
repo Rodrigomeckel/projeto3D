@@ -199,7 +199,8 @@ export interface CalcSettings {
   }
 }
 
-export type QualityLevel = 'fast' | 'medium' | 'high' | 'ultra'
+export type QualityLevel = 'fast' | 'medium' | 'high' | 'ultra' | 'cinematic'
+export type GlassType = 'clear' | 'smoke' | 'reflective' | 'frosted'
 
 export interface PhotoSettings {
   preset: string
@@ -222,6 +223,8 @@ export interface PhotoSettings {
 
 export interface RenderSettings {
   quality: QualityLevel
+  /** tipo do vidro de janelas e móveis */
+  glass?: GlassType
   /** local do projeto (configuração, não localização do usuário) */
   lat: number
   lon: number
