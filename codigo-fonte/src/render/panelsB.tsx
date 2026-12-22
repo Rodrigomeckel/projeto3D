@@ -14,6 +14,7 @@ import { cancelJob, ext, runJob, saveFile, showResult } from './jobs'
 import { maxRenderSize, renderPanorama, renderStill, webpSupported } from './exporter'
 import { pickVideoMime, recordSequence, stepTimes } from './sequence'
 import { readPose } from './camera'
+import { renderPathTraced, ptSupported, finishPathTrace } from './pathtrace'
 import { useRenderUI } from './ui'
 import { useRenderSettings } from './hooks'
 import { applyVariant, startCompare, stopCompare, type VariantSpec } from './compare'
@@ -127,6 +128,7 @@ export function PhotoTab() {
 }
 
 // ============================================================ EXPORTAÇÃO
+const PT_SIZES: [number, number][] = [[640, 360], [1280, 720], [1920, 1080], [2560, 1440], [3840, 2160]]
 const SIZES: [string, number, number][] = [['1280 × 720 (HD)', 1280, 720], ['1920 × 1080 (Full HD)', 1920, 1080], ['2560 × 1440 (2K)', 2560, 1440], ['3840 × 2160 (4K)', 3840, 2160]]
 
 export async function exportImage(w: number, h: number, format: 'png' | 'jpeg' | 'webp', quality: number, samples: number, name: string) {
@@ -134,6 +136,17 @@ export async function exportImage(w: number, h: number, format: 'png' | 'jpeg' |
   if (blob) await showResult('image', name, blob, w, h)
   return blob
 }
+export async function exportPT(w: number, h: number, samples: number, bounces: number, fmt: 'png' | 'jpeg', name: string) {
+  useRenderUI.getState().set({ ptLive: true })
+  const blob = await runJob('Render realista (path tracing)', async (p, c) => {
+    await new Promise((r) => setTimeout(r, 150))
+    return renderPathTraced({ width: w, height: h, samples, bounces, format: fmt, quality: 0.95 }, (x, l) => p(x, l), c)
+  })
+  useRenderUI.getState().set({ ptLive: false })
+  if (blob) await showResult('image', name, blob, w, h)
+  return blob
+}
+export { finishPathTrace }
 export async function exportPano(pt: PanoPoint, format: 'jpeg' | 'png' = 'jpeg') {
   const blob = await runJob(`Panorama 360° — ${pt.name}`, (p, c) => renderPanorama(pt.position, pt.width, (x, l) => p(x, l), c, format))
   if (blob) {
@@ -161,6 +174,10 @@ export function ExportTab() {
   const [qual, setQual] = useState(0.92)
   const [samples, setSamples] = useState(4)
   const [camId, setCamId] = useState('')
+  const [ptSize, setPtSize] = useState(0)
+  const [ptSamples, setPtSamples] = useState(64)
+  const [ptBounces, setPtBounces] = useState(5)
+  const [ptFmt, setPtFmt] = useState<'png' | 'jpeg'>('png')
   const [gallery, setGallery] = useState<RenderRecord[]>([])
   const projId = doc.id
   const reload = () => listRenders(projId).then((l) => setGallery(l.sort((a, b) => b.createdAt - a.createdAt)))
@@ -190,8 +207,47 @@ export function ExportTab() {
     Object.values(doc.rooms).forEach((r) => addPano({ name: r.name, roomId: r.id, position: [r.x + r.w / 2, 1.5, r.y + r.d / 2], width: 4096 }))
   return (
     <div className="space-y-3" data-testid="tab-export">
+      <div className="rounded-lg border border-emerald-400/30 bg-emerald-950/20 p-2" data-testid="pt-box">
+        <div className="section-title !mt-0">Render realista (path tracing)</div>
+        <p className="mb-1.5 text-[10.5px] leading-relaxed text-white/65">Simula a luz de verdade: o sol e o céu entram pelas janelas e rebatem nas paredes, piso e teto; sombras suaves físicas; espelhos, metais e vidro corretos. A imagem fica mais limpa a cada amostra. Exige placa de vídeo — com GPU dedicada leva de segundos a poucos minutos.</p>
+        <Row>
+          <Field label="Resolução">
+            <select className="select" data-testid="pt-size" value={ptSize} onChange={(e) => setPtSize(parseInt(e.target.value))}>
+              <option value={0}>640 × 360 (teste)</option>
+              <option value={1}>1280 × 720</option>
+              <option value={2}>1920 × 1080</option>
+              <option value={3}>2560 × 1440</option>
+              <option value={4}>3840 × 2160</option>
+            </select>
+          </Field>
+          <Field label="Amostras (qualidade)">
+            <select className="select" data-testid="pt-samples" value={ptSamples} onChange={(e) => setPtSamples(parseInt(e.target.value))}>
+              {[8, 32, 64, 128, 256, 512, 1024].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </Field>
+        </Row>
+        <Row>
+          <Field label="Rebatimentos de luz">
+            <select className="select" data-testid="pt-bounces" value={ptBounces} onChange={(e) => setPtBounces(parseInt(e.target.value))}>
+              {[3, 5, 8, 12].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </Field>
+          <Field label="Formato">
+            <select className="select" value={ptFmt} onChange={(e) => setPtFmt(e.target.value as 'png' | 'jpeg')}>
+              <option value="png">PNG</option>
+              <option value="jpeg">JPEG</option>
+            </select>
+          </Field>
+        </Row>
+        {!ptSupported() && <div className="text-[11px] text-amber-300">Sua placa/navegador não oferece texturas float (EXT_color_buffer_float): o path tracing não roda aqui.</div>}
+        <button className="btn btn-primary mt-2 w-full justify-center" data-testid="pt-go" disabled={!!ui.busy || !ptSupported()} onClick={() => { const [w, h] = PT_SIZES[ptSize]; exportPT(w, h, ptSamples, ptBounces, ptFmt, `Render realista ${w}x${h}`) }}>
+          Renderizar com iluminação real
+        </button>
+        <p className="mt-1 text-[10px] text-[var(--muted)]">Dica: comece em 640×360 com 32 amostras para checar o enquadramento e a luz; depois suba. Use “Concluir agora” se já estiver bom.</p>
+      </div>
+
       <div>
-        <div className="section-title !mt-0">Imagem em alta resolução</div>
+        <div className="section-title">Imagem em alta resolução (rasterizada, rápida)</div>
         <div className="space-y-2">
           <Field label="Resolução">
             <select className="select" data-testid="exp-size" value={sz} onChange={(e) => setSz(parseInt(e.target.value))}>

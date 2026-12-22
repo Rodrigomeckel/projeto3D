@@ -72,7 +72,7 @@ NOVIDADES DA V4 (renderizacao e apresentacao) - botao "Render" na barra superior
 - Cenario externo: jardim, cidade, campo ou so ceu; dia/noite visiveis pelas janelas.
 - Imagens/panoramas/videos ficam na Galeria (IndexedDB), separados do arquivo do projeto; cameras, sequencias,
   horarios, sol e ajustes de render fazem parte do projeto.
-LIMITES: sem ray tracing/GI real, sem WebGPU, desempenho depende da GPU (Ultra pede GPU dedicada).
+LIMITES (modo rapido em tempo real): sem GI real, sem WebGPU, desempenho depende da GPU (Ultra pede GPU dedicada).
 
 MODELOS 3D: moveis (Kenney Furniture Kit), arvores/carros/predios (Kenney e Quaternius), todos CC0.
 
@@ -80,3 +80,18 @@ CUIDADOS
 - Os projetos ficam salvos no navegador (IndexedDB), ligados ao endereco/pasta do arquivo. Abra sempre o index.html do mesmo lugar.
 - Limpar dados do navegador apaga os projetos: use Exportar > Projeto (.json) como backup.
 - Precisa de aceleracao de hardware (WebGL) ativada.
+
+RENDER REALISTA (PATH TRACING) - V5.1
+- Render > Exportacao > caixa verde "Render realista (path tracing)". Usa a biblioteca three-gpu-pathtracer (WebGL2):
+  a luz do sol e do ceu entra pelas janelas e REBATE de verdade (iluminacao global), sombras suaves fisicas,
+  reflexos exatos em espelhos/metais/pisos e vidro com transmissao (tipo de vidro escolhido em Materiais/Iluminacao).
+- Usa a camera atual (lente, altura, correcao de perspectiva), o horario/sol/ceu do projeto e as luminarias (pontual/spot).
+- Escolha resolucao, amostras (8..1024) e rebotes. A imagem comeca granulada e vai limpando a cada amostra;
+  "Concluir agora" encerra com o que ja convergiu, "Cancelar" aborta. O resultado vai para a Galeria.
+- DESEMPENHO: depende MUITO da placa de video. Em GPU dedicada: 1280x720 com 64-256 amostras leva de segundos a poucos
+  minutos. Em placa integrada/software e bem mais lento. Comece com 640x360 e poucas amostras para testar o enquadramento.
+- LIMITES: precisa de WebGL2 + EXT_color_buffer_float; sem denoiser (use mais amostras); texturas sao as procedurais do
+  app; luzes de janela em area (RectArea) e neblina nao entram (a GI ja ilumina); objetos instanciados/animados sao ignorados;
+  vista ao vivo do editor continua rasterizada (o path tracing e um render de imagem, nao tempo real).
+- Teste em ambiente SEM GPU (software): o pipeline foi validado, mas o resultado final convergido nao pode ser avaliado
+  la; a qualidade final depende da sua GPU e do numero de amostras.

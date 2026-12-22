@@ -21,6 +21,8 @@ interface RenderUI {
   slowSince: number | null
   recommend: string | null
   exporting: boolean
+  /** exibe o canvas do path tracer convergindo durante a tarefa */
+  ptLive: boolean
   busy: null | { label: string; progress: number; cancel: boolean }
   // comparação
   compare: boolean
@@ -51,6 +53,7 @@ export const useRenderUI = create<RenderUI>()((set) => ({
   slowSince: null,
   recommend: null,
   exporting: false,
+  ptLive: false,
   busy: null,
   compare: false,
   compareQ: null,

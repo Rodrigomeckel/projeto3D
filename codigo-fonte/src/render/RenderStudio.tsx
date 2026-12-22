@@ -12,6 +12,7 @@ import { CamerasTab, LightTab, MaterialsTab } from './panelsA'
 import { CompareTab, ExportTab, PhotoTab, QualityTab } from './panelsB'
 import { PanoViewer } from './PanoViewer'
 import { cancelJob, closePreview, saveFile } from './jobs'
+import { finishPathTrace, setPtHost } from './pathtrace'
 import { getVariantStore } from './compare'
 import { Scene3D } from '../scene/Scene3D'
 
@@ -124,10 +125,11 @@ export function RenderStudio() {
 
       {ui.busy && (
         <div className="pointer-events-auto absolute inset-0 z-30 grid place-items-center bg-black/60 backdrop-blur-sm" data-testid="busy">
-          <div className="w-80 space-y-3 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5">
+          <div className={`${ui.ptLive ? "w-[560px] max-w-[92vw]" : "w-80"} space-y-3 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5`}>
             <div className="text-[13px]">{ui.busy.label}</div>
+            {ui.ptLive && <div ref={(el) => setPtHost(el)} data-testid="pt-host" className="aspect-video w-full overflow-hidden rounded bg-black" />}
             <div className="h-2 overflow-hidden rounded bg-white/10"><div className="h-full bg-[var(--accent)] transition-all" style={{ width: `${Math.round(ui.busy.progress * 100)}%` }} /></div>
-            <div className="flex items-center justify-between text-[11px] text-white/60"><span>{Math.round(ui.busy.progress * 100)}%</span><button className="btn" data-testid="busy-cancel" onClick={cancelJob}>Cancelar</button></div>
+            <div className="flex items-center justify-between text-[11px] text-white/60"><span>{Math.round(ui.busy.progress * 100)}%</span><span className="flex gap-1.5">{ui.ptLive && <button className="btn btn-primary" data-testid="pt-finish" onClick={finishPathTrace}>Concluir agora</button>}<button className="btn" data-testid="busy-cancel" onClick={cancelJob}>Cancelar</button></span></div>
           </div>
         </div>
       )}
