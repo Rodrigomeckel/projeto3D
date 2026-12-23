@@ -15,6 +15,7 @@ export type SidebarTab =
   | 'windows'
   | 'floors'
   | 'laundry'
+  | 'joinery'
   | 'styles'
   | 'imported'
   | 'ceilings'

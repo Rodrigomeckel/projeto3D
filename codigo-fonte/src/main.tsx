@@ -13,6 +13,7 @@ Promise.all([import('./store/actions'), import('./utils/validate'), import('./ut
   w.__sceneApi = sa.sceneApi
   import('./scene/picking').then((pk) => ((window as unknown as { __pick: unknown }).__pick = { ...pk, screenToPlane: sa.screenToPlane }))
 })
+import('./furniture/thumbs').then((t) => ((window as unknown as { __thumbs: unknown }).__thumbs = t))
 import('./furniture/models').then((m) => ((window as unknown as { __models: unknown }).__models = m))
 
 createRoot(document.getElementById('root')!).render(

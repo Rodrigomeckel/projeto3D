@@ -28,6 +28,7 @@ const TABS: Array<{ id: SidebarTab; label: string; icon: ReactNode }> = [
   { id: 'floors', label: 'Pisos', icon: <LayoutGrid size={18} /> },
   { id: 'ceilings', label: 'Tetos', icon: <Layers size={18} /> },
   { id: 'furniture', label: 'Móveis', icon: <Sofa size={18} /> },
+  { id: 'joinery', label: 'Marcenaria', icon: <BedDouble size={18} /> },
   { id: 'kitchen', label: 'Cozinha', icon: <CookingPot size={18} /> },
   { id: 'bathroom', label: 'Banheiro', icon: <Bath size={18} /> },
   { id: 'laundry', label: 'Lavanderia', icon: <WashingMachine size={18} /> },
@@ -70,6 +71,7 @@ export function LeftSidebar() {
         )}
         {tab === 'ceilings' && <SurfaceTab slot="ceiling" />}
         {tab === 'furniture' && <CatalogTab cats={['sala', 'quarto']} />}
+        {tab === 'joinery' && <CatalogTab cats={['planejados']} />}
         {tab === 'kitchen' && <CatalogTab cats={['cozinha']} />}
         {tab === 'bathroom' && <CatalogTab cats={['banheiro']} />}
         {tab === 'laundry' && <CatalogTab cats={['lavanderia']} />}
@@ -475,7 +477,10 @@ function CatalogTab({ cats, onlySub }: { cats: CatCategory[]; onlySub?: string }
               <Thumb item={c} />
             </span>
             <span className="block px-2 pb-1.5 pt-1">
-              <span className="block truncate text-[11.5px] font-medium">{c.name}</span>
+              <span className="block truncate text-[11.5px] font-medium">
+                {c.hq && <b className="mr-1 rounded bg-[rgba(224,164,88,.2)] px-1 text-[8.5px] font-semibold text-[var(--accent)]">HQ</b>}
+                {c.name}
+              </span>
               <span className="block text-[10px] text-[var(--muted)]">
                 {Math.round(c.w * 100)} × {Math.round(c.d * 100)} × {Math.round(c.h * 100)} cm
               </span>

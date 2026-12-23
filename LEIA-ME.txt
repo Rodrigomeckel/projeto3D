@@ -95,3 +95,25 @@ RENDER REALISTA (PATH TRACING) - V5.1
   vista ao vivo do editor continua rasterizada (o path tracing e um render de imagem, nao tempo real).
 - Teste em ambiente SEM GPU (software): o pipeline foi validado, mas o resultado final convergido nao pode ser avaliado
   la; a qualidade final depende da sua GPU e do numero de amostras.
+
+BIBLIOTECA DE MOVEIS REALISTAS (HQ) - V6
+- 61 modelos novos, marcados com a etiqueta "HQ" na biblioteca, modelados com geometria suave (bordas arredondadas,
+  almofadas, curvas, torneados) e texturas novas. Nova aba lateral "Marcenaria" (planejados) e itens HQ nas abas
+  Moveis, Cozinha, Banheiro, Iluminacao e Decoracao.
+- Quarto: camas capitone (queen/casal/king), flutuante com ripado e LED, japonesa, dossel, beliche, berco, criados-mudos
+  (suspenso e redondo canelado), banco de pe de cama, espelho de piso.
+- Marcenaria: guarda-roupas planejados (portas lisas+ripadas, espelho, de correr), closet aberto, painel de TV, estante
+  com nichos, home office, sapateira, adega/bar, lavanderia, cozinha linear completa (2 cores).
+- Cozinha/banheiro: bancadas de marmore com cuba esculpida, ilha com cascata, pia de inox dupla, torre de forno,
+  geladeira embutida, adega climatizada, banquetas, coifa de ilha; bancadas de banheiro (simples/dupla), cuba de apoio,
+  lavatorio de coluna, vaso suspenso, banheira oval, box walk-in, espelhos (redondo LED, arco, organico), toalheiro.
+- Sala/jantar/luz/decoracao: sofa curvo boucle, sofa nuvem, poltrona concha, mesa de centro organica, aparador ripado,
+  pufe, mesa tulipa de marmore, cadeira curva, luminaria de arco, pendentes, lustre sputnik, cortina com dobras, vasos,
+  quadro, monstera, livros.
+- Materiais novos (~40): marmores (statuario, emperador, verde alpi, rosa), quartzito, terrazzo, boucle, veludos, couro,
+  palha/rattan, canelados (ripados), madeiras (cumaru, carbono, teca), granitos, quartzo, tintas e lacas coloridas, metais.
+  Todos podem ser trocados no painel de propriedades (material principal e secundario).
+- Desempenho: cada modelo HQ tem de ~1,5 mil a ~80 mil triangulos (camas capitone/dossel e estante sao os mais pesados).
+  Uma casa cheia de itens HQ pesa bem mais que a de modelos simples; em placa integrada, use qualidade Rapido/Medio.
+- LIMITES: sao modelos parametricos feitos por codigo (nao escaneados); formas organicas sao aproximadas. Metais e
+  espelhos so ficam realistas no render (reflexos), nas miniaturas aparecem escuros.

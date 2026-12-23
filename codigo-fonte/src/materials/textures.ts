@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { MaterialDef } from './library'
 import { getMaterialDef } from './library'
 import type { MatRef } from '../types'
+import { drawBoucle, drawFluted, drawMarbleHQ, drawRattan, drawTerrazzo, drawVeneer } from './hqTextures'
 
 // ---------- gerador pseudo-aleatório determinístico ----------
 function rng(seed: number) {
@@ -304,13 +305,25 @@ function paintTexture(def: MaterialDef): HTMLCanvasElement {
   const pal = def.palette ?? ['#cccccc', '#aaaaaa', '#eeeeee']
   switch (def.tex) {
     case 'wood':
-      drawWood(ctx, pal, r, false)
+      drawVeneer(ctx, pal, r, SIZE)
       break
     case 'plank':
       drawWood(ctx, pal, r, true)
       break
     case 'marble':
-      drawMarble(ctx, pal, r)
+      drawMarbleHQ(ctx, pal, r, SIZE)
+      break
+    case 'terrazzo':
+      drawTerrazzo(ctx, pal, r, SIZE)
+      break
+    case 'boucle':
+      drawBoucle(ctx, pal, r, SIZE)
+      break
+    case 'rattan':
+      drawRattan(ctx, pal, r, SIZE)
+      break
+    case 'fluted':
+      drawFluted(ctx, pal, r, SIZE)
       break
     case 'granite':
       drawGranite(ctx, pal, r)
@@ -358,7 +371,7 @@ function paintTexture(def: MaterialDef): HTMLCanvasElement {
 }
 
 // texturas com relevo (bump derivado da própria textura)
-const BUMPY = new Set(['tile', 'brick', 'concrete', 'burnt', 'leather', 'linen', 'wood', 'plank', 'granite', 'ripple', 'damask', 'ceiling'])
+const BUMPY = new Set(['terrazzo', 'boucle', 'rattan', 'fluted', 'tile', 'brick', 'concrete', 'burnt', 'leather', 'linen', 'wood', 'plank', 'granite', 'ripple', 'damask', 'ceiling'])
 
 // ---------- caches ----------
 const texCache = new Map<string, THREE.CanvasTexture>()
@@ -594,6 +607,36 @@ export function getFixedMaterial(slot: string): THREE.Material {
       break
     case 'light':
       m = new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: new THREE.Color('#ffe9b0'), emissiveIntensity: 2.2, roughness: 0.4 })
+      break
+    case 'ceramic':
+      m = new THREE.MeshPhysicalMaterial({ color: '#f6f6f3', roughness: 0.07, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.1 })
+      break
+    case 'brass':
+      m = new THREE.MeshStandardMaterial({ color: '#c9a25e', roughness: 0.26, metalness: 1 })
+      break
+    case 'bedding':
+      m = new THREE.MeshPhysicalMaterial({ color: '#eeebe5', roughness: 0.92, metalness: 0, sheen: 1, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.5 })
+      break
+    case 'inox':
+      m = new THREE.MeshStandardMaterial({ color: '#cfd2d6', roughness: 0.34, metalness: 1 })
+      break
+    case 'sheer':
+      m = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.9, metalness: 0, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false })
+      break
+    case 'opal':
+      m = new THREE.MeshStandardMaterial({ color: '#fbf6ea', emissive: new THREE.Color('#ffe8bd'), emissiveIntensity: 0.9, roughness: 0.35 })
+      break
+    case 'rubber':
+      m = new THREE.MeshStandardMaterial({ color: '#232427', roughness: 0.85, metalness: 0 })
+      break
+    case 'blackmetal':
+      m = new THREE.MeshStandardMaterial({ color: '#17181b', roughness: 0.42, metalness: 0.9 })
+      break
+    case 'foliage':
+      m = new THREE.MeshStandardMaterial({ color: '#2f6b3a', roughness: 0.55, metalness: 0, side: THREE.DoubleSide })
+      break
+    case 'stem':
+      m = new THREE.MeshStandardMaterial({ color: '#5d7b45', roughness: 0.75, metalness: 0 })
       break
     case 'flame':
       m = new THREE.MeshStandardMaterial({ color: '#2b2b2e', roughness: 0.4, metalness: 0.6 })

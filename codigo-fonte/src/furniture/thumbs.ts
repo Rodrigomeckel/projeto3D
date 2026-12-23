@@ -43,8 +43,8 @@ export function getThumb(catalogId: string): string | null {
   const g = new THREE.Group()
   const geos = glbModel ? new Map() : mergeBySlot(buildParts(c.model, c.w, c.h, c.d, c.opts ?? {}))
   if (glbModel) g.add(fitClone(glbModel, c.w, c.h, c.d, fm.rot ?? 0))
-  const main = getThreeMaterial({ id: c.mat }, 'object')
-  const accent = getThreeMaterial({ id: c.mat2 ?? c.mat }, 'object')
+  const main = getThreeMaterial({ id: c.mat }, c.hq ? 'world' : 'object')
+  const accent = getThreeMaterial({ id: c.mat2 ?? c.mat }, c.hq ? 'world' : 'object')
   geos.forEach((geo, slot) => {
     const m = slot === 'main' ? main : slot === 'accent' ? accent : getFixedMaterial(slot as string)
     g.add(new THREE.Mesh(geo, m))
@@ -62,5 +62,64 @@ export function getThumb(catalogId: string): string | null {
   const url = r.domElement.toDataURL('image/png')
   geos.forEach((geo) => geo.dispose())
   if (!fm || glbModel) cache.set(catalogId, url)
+  return url
+}
+
+let bigR: THREE.WebGLRenderer | null = null
+/** Pré-visualização grande (usada em testes e na inspeção): ângulo az (graus), elevação el (graus). */
+export function renderPreview(catalogId: string, size = 480, az = 35, el = 22): string | null {
+  const c = CATALOG_BY_ID[catalogId]
+  if (!c) return null
+  if (!bigR) {
+    bigR = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true })
+    bigR.outputColorSpace = THREE.SRGBColorSpace
+    bigR.toneMapping = THREE.ACESFilmicToneMapping
+    bigR.shadowMap.enabled = true
+    bigR.shadowMap.type = THREE.PCFSoftShadowMap
+  }
+  bigR.setSize(size, size, false)
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color('#9aa3ad')
+  scene.add(new THREE.HemisphereLight('#ffffff', '#7b7f86', 1.5))
+  const sun = new THREE.DirectionalLight('#fff4e6', 2.6)
+  sun.position.set(2.5, 4.5, 3)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.camera.left = -3
+  sun.shadow.camera.right = 3
+  sun.shadow.camera.top = 3
+  sun.shadow.camera.bottom = -3
+  scene.add(sun)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#c9c3b8', roughness: 0.9 }))
+  floor.rotation.x = -Math.PI / 2
+  floor.receiveShadow = true
+  scene.add(floor)
+  const g = new THREE.Group()
+  const geos = mergeBySlot(buildParts(c.model, c.w, c.h, c.d, c.opts ?? {}))
+  const main = getThreeMaterial({ id: c.mat }, c.hq ? 'world' : 'object')
+  const accent = getThreeMaterial({ id: c.mat2 ?? c.mat }, c.hq ? 'world' : 'object')
+  let tris = 0
+  geos.forEach((geo, slot) => {
+    const m = slot === 'main' ? main : slot === 'accent' ? accent : getFixedMaterial(slot as string)
+    const mesh = new THREE.Mesh(geo, m)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    g.add(mesh)
+    tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3
+  })
+  scene.add(g)
+  const box = new THREE.Box3().setFromObject(g)
+  const center = box.getCenter(new THREE.Vector3())
+  const sz = box.getSize(new THREE.Vector3())
+  const radius = Math.max(sz.x, sz.y, sz.z) * 1.05 + 0.1
+  const cam = new THREE.PerspectiveCamera(34, 1, 0.05, 100)
+  const a = (az * Math.PI) / 180
+  const e = (el * Math.PI) / 180
+  cam.position.set(center.x + Math.sin(a) * Math.cos(e) * radius * 2, center.y + Math.sin(e) * radius * 2, center.z + Math.cos(a) * Math.cos(e) * radius * 2)
+  cam.lookAt(center)
+  bigR.render(scene, cam)
+  const url = bigR.domElement.toDataURL('image/png')
+  geos.forEach((geo) => geo.dispose())
+  ;(window as unknown as { __lastTris?: number }).__lastTris = tris
   return url
 }

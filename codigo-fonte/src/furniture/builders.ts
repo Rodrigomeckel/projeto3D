@@ -2,6 +2,7 @@
 // que depois são mescladas por material (1 draw call por material em vez de dezenas).
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { HQ_BUILDERS } from './hq'
 
 export type Slot =
   | 'main'
@@ -18,9 +19,21 @@ export type Slot =
   | 'soil'
   | 'wood'
   | 'light'
+  | 'ceramic'
+  | 'brass'
+  | 'bedding'
+  | 'inox'
+  | 'sheer'
+  | 'opal'
+  | 'rubber'
+  | 'blackmetal'
+  | 'foliage'
+  | 'stem'
 
 export interface Part {
-  g: 'box' | 'cyl' | 'sph'
+  g: 'box' | 'cyl' | 'sph' | 'geo'
+  /** geometria pronta (modelos de alta qualidade, já posicionada e com UV) */
+  geo?: THREE.BufferGeometry
   slot: Slot
   /** box: [sx,sy,sz]; cyl: [rTop,rBottom,h]; sph: [rx,ry,rz] */
   s: [number, number, number]
@@ -725,6 +738,7 @@ export const BUILDERS: Record<string, Builder> = {
   bowl,
   clock,
   block: blockFallback,
+  ...HQ_BUILDERS,
 }
 
 export function buildParts(model: string, w: number, h: number, d: number, opts: Opts = {}): Part[] {
@@ -734,6 +748,7 @@ export function buildParts(model: string, w: number, h: number, d: number, opts:
 // ---------- geometria mesclada por material ----------
 function partGeometry(p: Part): THREE.BufferGeometry {
   let g: THREE.BufferGeometry
+  if (p.g === 'geo') return p.geo!
   if (p.g === 'box') g = new THREE.BoxGeometry(p.s[0], p.s[1], p.s[2])
   else if (p.g === 'cyl') g = new THREE.CylinderGeometry(Math.max(p.s[0], 0.0005), Math.max(p.s[1], 0.0005), p.s[2], 20)
   else {

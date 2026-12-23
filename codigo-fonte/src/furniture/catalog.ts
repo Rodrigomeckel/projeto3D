@@ -1,7 +1,7 @@
 // Catálogo de móveis e objetos. Para adicionar um novo modelo: inclua uma entrada aqui
 // (modelo paramétrico via `model`, ou arquivo GLB/GLTF via `glb`).
 
-export type CatCategory = 'sala' | 'quarto' | 'cozinha' | 'banheiro' | 'lavanderia' | 'iluminacao' | 'decoracao'
+export type CatCategory = 'planejados' | 'sala' | 'quarto' | 'cozinha' | 'banheiro' | 'lavanderia' | 'iluminacao' | 'decoracao'
 
 export interface LightSpec {
   type: 'point' | 'spot'
@@ -33,7 +33,11 @@ export interface CatalogItem {
   free?: boolean
   /** encosta a parte de trás na parede ao arrastar */
   wallBack?: boolean
+  /** modelo de alta qualidade (geometria suave, mais polígonos) */
+  hq?: boolean
 }
+
+import { HQ_CATALOG } from './hq/catalog'
 
 const warm = '#ffd9a0'
 
@@ -175,9 +179,12 @@ export const CATALOG: CatalogItem[] = [
   { id: 'relogio', name: 'Relógio de parede', category: 'decoracao', sub: 'Objetos', model: 'clock', w: 0.4, h: 0.4, d: 0.04, elev: 1.9, mat: 'paint-black', wallBack: true },
 ]
 
+CATALOG.push(...HQ_CATALOG)
+
 export const CATALOG_BY_ID: Record<string, CatalogItem> = Object.fromEntries(CATALOG.map((c) => [c.id, c]))
 
 export const CATEGORY_LABEL: Record<CatCategory, string> = {
+  planejados: 'Marcenaria planejada',
   sala: 'Sala',
   quarto: 'Quarto',
   cozinha: 'Cozinha',

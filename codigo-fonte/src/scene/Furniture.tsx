@@ -50,8 +50,8 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims, shadow }: { 
     return mergeBySlot(parts)
   }, [cat, custom, model, item.w, item.h, item.d])
   useEffect(() => () => geos.forEach((g) => g.dispose()), [geos])
-  const main = useMemo(() => getThreeMaterial(item.mat, 'object'), [item.mat])
-  const accent = useMemo(() => getThreeMaterial(item.mat2 ?? item.mat, 'object'), [item.mat, item.mat2])
+  const main = useMemo(() => getThreeMaterial(item.mat, cat?.hq ? 'world' : 'object'), [item.mat, cat?.hq])
+  const accent = useMemo(() => getThreeMaterial(item.mat2 ?? item.mat, cat?.hq ? 'world' : 'object'), [item.mat, item.mat2, cat?.hq])
   // Só age se ESTE item for o primeiro objeto realmente visível sob o cursor (paredes bloqueiam).
   const mine = (e: { nativeEvent: MouseEvent | PointerEvent }) => {
     const p = pickAt(e.nativeEvent.clientX, e.nativeEvent.clientY)

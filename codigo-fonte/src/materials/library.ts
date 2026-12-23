@@ -18,6 +18,10 @@ export type TexKind =
   | 'damask'
   | 'chevron'
   | 'ceiling'
+  | 'terrazzo'
+  | 'boucle'
+  | 'rattan'
+  | 'fluted'
 
 export type MatCategory =
   | 'Pintura'
@@ -173,6 +177,44 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'ripple-oak', name: 'Ripado de madeira', category: 'Texturas diversas', color: '#ffffff', roughness: 0.6, metalness: 0, tex: 'ripple', tile: 0.4, palette: ['#c9a06a', '#8a6a42', '#d6b07c'] },
   { id: 'velvet-green', name: 'Veludo verde', category: 'Tecidos', color: '#3f5b4a', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'] },
   { id: 'velvet-blue', name: 'Veludo azul', category: 'Tecidos', color: '#2f4766', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'] },
+  // ---- V6: acabamentos para a marcenaria e móveis de alta qualidade ----
+  { id: 'marble-statuario', name: 'Mármore Statuário', category: 'Mármore', color: '#ffffff', roughness: 0.14, metalness: 0, tex: 'marble', tile: 2.0, palette: ['#f4f4f3', '#7d8087', '#b9bcc2'] },
+  { id: 'marble-emperador', name: 'Mármore Emperador', category: 'Mármore', color: '#ffffff', roughness: 0.16, metalness: 0, tex: 'marble', tile: 1.8, palette: ['#5a3b29', '#e6d6bd', '#8a6446'] },
+  { id: 'marble-verde-alpi', name: 'Mármore Verde Alpi', category: 'Mármore', color: '#ffffff', roughness: 0.14, metalness: 0, tex: 'marble', tile: 1.8, palette: ['#1f3a2f', '#d9e4dc', '#4a6b5a'] },
+  { id: 'marble-rosa', name: 'Mármore Rosa Portogallo', category: 'Mármore', color: '#ffffff', roughness: 0.16, metalness: 0, tex: 'marble', tile: 1.8, palette: ['#e2c3b9', '#f6ebe5', '#b78d80'] },
+  { id: 'quartzite-taj', name: 'Quartzito Taj Mahal', category: 'Quartzo', color: '#ffffff', roughness: 0.2, metalness: 0, tex: 'marble', tile: 2.2, palette: ['#ece3d0', '#c8b48a', '#d9ccb0'] },
+  { id: 'terrazzo-light', name: 'Terrazzo claro', category: 'Texturas diversas', color: '#ffffff', roughness: 0.3, metalness: 0, tex: 'terrazzo', tile: 0.9, palette: ['#e7e1d6', '#a79a8a', '#c9704a', '#5f6b5a', '#2d2d2f', '#d9b86a'] },
+  { id: 'terrazzo-dark', name: 'Terrazzo grafite', category: 'Texturas diversas', color: '#ffffff', roughness: 0.3, metalness: 0, tex: 'terrazzo', tile: 0.9, palette: ['#3a3b3f', '#e8e4dc', '#b58a5e', '#8c9487', '#6a6c72'] },
+  { id: 'boucle-cream', name: 'Bouclé creme', category: 'Tecidos', color: '#ffffff', roughness: 1, metalness: 0, tex: 'boucle', tile: 0.28, palette: ['#e8e1d3'], sheen: 0.4 },
+  { id: 'boucle-grey', name: 'Bouclé cinza', category: 'Tecidos', color: '#ffffff', roughness: 1, metalness: 0, tex: 'boucle', tile: 0.28, palette: ['#a6a49f'], sheen: 0.4 },
+  { id: 'boucle-terracotta', name: 'Bouclé terracota', category: 'Tecidos', color: '#ffffff', roughness: 1, metalness: 0, tex: 'boucle', tile: 0.28, palette: ['#b9694a'], sheen: 0.4 },
+  { id: 'velvet-mustard', name: 'Veludo mostarda', category: 'Tecidos', color: '#b98a2e', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'], sheen: 1 },
+  { id: 'velvet-rose', name: 'Veludo rosé', category: 'Tecidos', color: '#c99a9a', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'], sheen: 1 },
+  { id: 'velvet-grey', name: 'Veludo cinza', category: 'Tecidos', color: '#6d7077', roughness: 1, metalness: 0, tex: 'linen', tile: 0.4, palette: ['#ffffff', '#ececec', '#f6f6f6'], sheen: 1 },
+  { id: 'leather-cognac', name: 'Couro cognac', category: 'Tecidos', color: '#7d4a28', roughness: 0.5, metalness: 0, tex: 'leather', tile: 0.4, palette: ['#ffffff', '#e2e2e2', '#f0f0f0'] },
+  { id: 'leather-offwhite', name: 'Couro off-white', category: 'Tecidos', color: '#dcd6ca', roughness: 0.5, metalness: 0, tex: 'leather', tile: 0.4, palette: ['#ffffff', '#e8e8e8', '#f4f4f4'] },
+  { id: 'rattan-natural', name: 'Palha natural', category: 'Texturas diversas', color: '#ffffff', roughness: 0.7, metalness: 0, tex: 'rattan', tile: 0.32, palette: ['#d6b98a', '#6d5230', '#b8995f'] },
+  { id: 'rattan-black', name: 'Palha preta', category: 'Texturas diversas', color: '#ffffff', roughness: 0.7, metalness: 0, tex: 'rattan', tile: 0.32, palette: ['#3a342f', '#0f0d0c', '#2a2522'] },
+  { id: 'fluted-walnut', name: 'Canelado nogueira', category: 'Texturas diversas', color: '#ffffff', roughness: 0.5, metalness: 0, tex: 'fluted', tile: 0.4, palette: ['#6b4630', '#3f2a1c', '#8a6045'] },
+  { id: 'fluted-oak', name: 'Canelado carvalho', category: 'Texturas diversas', color: '#ffffff', roughness: 0.5, metalness: 0, tex: 'fluted', tile: 0.4, palette: ['#c79d68', '#8e6a3f', '#dcb985'] },
+  { id: 'fluted-white', name: 'Canelado branco', category: 'Texturas diversas', color: '#ffffff', roughness: 0.55, metalness: 0, tex: 'fluted', tile: 0.4, palette: ['#ece9e2', '#bdb9b0', '#faf8f4'] },
+  { id: 'fluted-green', name: 'Canelado verde', category: 'Texturas diversas', color: '#ffffff', roughness: 0.55, metalness: 0, tex: 'fluted', tile: 0.4, palette: ['#4b6455', '#2a3a30', '#65806f'] },
+  { id: 'wood-cumaru', name: 'Cumaru', category: 'Madeira', color: '#ffffff', roughness: 0.5, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#8a5a36', '#7a4c2c', '#97653d', '#6d4426'] },
+  { id: 'wood-carbon', name: 'Madeira carbonizada', category: 'Madeira', color: '#ffffff', roughness: 0.6, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#3d3935', '#32302d', '#47433e', '#2b2927'] },
+  { id: 'wood-teca', name: 'Teca dourada', category: 'Madeira', color: '#ffffff', roughness: 0.5, metalness: 0, tex: 'wood', tile: 1.2, palette: ['#b88a4a', '#a97d41', '#c4975a', '#9c7238'] },
+  { id: 'granite-ubatuba', name: 'Granito Verde Ubatuba', category: 'Granito', color: '#ffffff', roughness: 0.22, metalness: 0, tex: 'granite', tile: 0.8, palette: ['#0f1a16', '#1f332b', '#3b5a4b'] },
+  { id: 'granite-amarelo', name: 'Granito Amarelo Ornamental', category: 'Granito', color: '#ffffff', roughness: 0.3, metalness: 0, tex: 'granite', tile: 0.8, palette: ['#d8c28f', '#8a6a3b', '#efe0b8', '#4a3a28'] },
+  { id: 'quartz-cream', name: 'Quartzo creme', category: 'Quartzo', color: '#ffffff', roughness: 0.18, metalness: 0, tex: 'granite', tile: 1.2, palette: ['#e9e3d6', '#dcd5c5', '#f4efe4'] },
+  paint('paint-forest', 'Verde floresta', '#2f4a3c'),
+  paint('paint-navy', 'Azul marinho', '#2b3f63'),
+  paint('paint-mustard', 'Mostarda', '#c79a3a'),
+  paint('paint-blush', 'Blush', '#e6cfc7'),
+  paint('lacquer-black', 'Laca preta brilhante', '#16171a', 0.16),
+  paint('lacquer-navy', 'Laca azul marinho', '#2a4068', 0.18),
+  paint('lacquer-green', 'Laca verde musgo', '#394a3a', 0.18),
+  paint('fenix-grey', 'Laminado Fenix cinza', '#6b6d70', 0.75),
+  { id: 'metal-nickel', name: 'Níquel acetinado', category: 'Metal', color: '#ffffff', roughness: 0.3, metalness: 1, tex: 'metal', tile: 1, palette: ['#b9bcc0', '#a8abb0', '#cdd0d4'] },
+  { id: 'metal-graphite', name: 'Metal grafite', category: 'Metal', color: '#ffffff', roughness: 0.35, metalness: 1, tex: 'metal', tile: 1, palette: ['#5b5e63', '#4c4f54', '#6b6e74'] },
 ]
 
 export const MATERIAL_BY_ID: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]))
