@@ -8,7 +8,9 @@ import { useStore } from '../store/useStore'
 import { bounds } from '../utils/geometry'
 import { pointInPoly, polyCentroid, roomPoly } from '../utils/poly'
 import { useQuality, useRenderSettings, useSky } from '../render/hooks'
-import { setEnvForCustom, setGlassType } from '../materials/textures'
+import { getThreeMaterial, setEnvForCustom, setGlassType } from '../materials/textures'
+import { boxUniforms, setReflectionEnv } from '../render/realReflect'
+import { focusRoom } from '../render/focusRoom'
 
 RectAreaLightUniformsLib.init()
 
@@ -28,50 +30,84 @@ function roomAt(rooms: ReturnType<typeof useStore.getState>['doc']['rooms'], x: 
  * Sonda de reflexos: captura a própria cena (cubemap) a partir do ambiente em que a câmera está e a usa como
  * iluminação indireta aproximada e reflexo dos materiais brilhantes. Evita reflexos de objetos inexistentes.
  */
-function Probe({ res }: { res: number }) {
+function Probe({ res, ambient }: { res: number; ambient: boolean }) {
   const { gl, scene, camera } = useThree()
   const doc = useStore((s) => s.doc)
   const night = useStore((s) => s.night)
   const mode = useStore((s) => s.mode)
   const r = useRenderSettings()
-  const st = useRef<{ rt: THREE.WebGLCubeRenderTarget | null; pm: THREE.PMREMGenerator | null; tex: THREE.Texture | null; timer: any; room: string; t: number }>({ rt: null, pm: null, tex: null, timer: 0, room: '', t: 0 })
+  const st = useRef<{ rt: THREE.WebGLCubeRenderTarget | null; pm: THREE.PMREMGenerator | null; target: THREE.WebGLRenderTarget | null; timer: any; room: string; t: number }>({ rt: null, pm: null, target: null, timer: 0, room: '', t: 0 })
 
   const capture = () => {
     const s = st.current
+    if (!ambient && useStore.getState().dragging) {
+      s.timer = setTimeout(capture, 500)
+      return
+    }
     if (!s.rt || s.rt.width !== res) {
       s.rt?.dispose()
       s.rt = new THREE.WebGLCubeRenderTarget(res, { type: THREE.HalfFloatType, generateMipmaps: false })
     }
     if (!s.pm) s.pm = new THREE.PMREMGenerator(gl)
-    const rooms = useStore.getState().doc.rooms
-    const room = roomAt(rooms, camera.position.x, camera.position.z)
-    let pos = new THREE.Vector3(camera.position.x, 1.4, camera.position.z)
+    const doc = useStore.getState().doc
+    const room = focusRoom(camera)
+    let pos: THREE.Vector3
     if (room) {
-      const c = polyCentroid(roomPoly(room))
+      const poly = roomPoly(room)
+      const c = polyCentroid(poly)
       pos = new THREE.Vector3(c.x, Math.min(1.5, room.ceilingHeight * 0.55), c.y)
-      s.room = room.id
+      const b = bounds(poly)
+      boxUniforms.uBoxMin.value.set(b.minX, 0, b.minY)
+      boxUniforms.uBoxMax.value.set(b.maxX, room.ceilingHeight, b.maxY)
+      boxUniforms.uBoxPos.value.copy(pos)
     } else {
-      const b = bounds(Object.values(useStore.getState().doc.walls).flatMap((w) => [w.a, w.b]))
+      const b = bounds(Object.values(doc.walls).flatMap((w) => [w.a, w.b]))
       pos = new THREE.Vector3((b.minX + b.maxX) / 2, 4, (b.minY + b.maxY) / 2)
-      s.room = ''
     }
+    boxUniforms.uBoxOn.value = room ? 1 : 0
+    s.room = room?.id ?? ''
     const cam = new THREE.CubeCamera(0.1, 250, s.rt)
     cam.position.copy(pos)
     scene.userData.probeCapture = true
+    // forros temporários: o reflexo mostra o teto mesmo quando ele está oculto na vista de edição
+    const lids = Object.values(doc.rooms).map((rm) => {
+      const geo = new THREE.ShapeGeometry(new THREE.Shape(roomPoly(rm).map((p) => new THREE.Vector2(p.x, p.y))))
+      const mesh = new THREE.Mesh(geo, getThreeMaterial(rm.ceiling, 'world', { side: THREE.DoubleSide }))
+      mesh.rotation.x = Math.PI / 2
+      mesh.position.y = rm.ceilingHeight + 0.002
+      scene.add(mesh)
+      return mesh
+    })
+    const hidden: THREE.Object3D[] = []
+    scene.traverse((o) => {
+      if (o.userData.planarReflection && o.visible) {
+        o.visible = false
+        hidden.push(o)
+      }
+    })
     const prevTM = gl.toneMapping
     const prevTarget = gl.getRenderTarget()
     gl.toneMapping = THREE.NoToneMapping
     try {
       cam.update(gl, scene)
-      const tex = s.pm.fromCubemap(s.rt.texture).texture
-      const old = s.tex
-      s.tex = tex
-      scene.environment = tex
-      setEnvForCustom(tex)
-      if (old) old.dispose()
+      const target = s.pm.fromCubemap(s.rt.texture)
+      const old = s.target
+      s.target = target
+      if (ambient) {
+        scene.environment = target.texture
+        setEnvForCustom(target.texture)
+      }
+      boxUniforms.uEnvDiffuse.value = scene.environmentIntensity
+      setReflectionEnv(target.texture)
+      old?.dispose()
     } catch (e) {
       console.warn('Falha ao capturar a sonda de reflexo', e)
     } finally {
+      lids.forEach((m) => {
+        scene.remove(m)
+        m.geometry.dispose()
+      })
+      hidden.forEach((o) => (o.visible = true))
       scene.userData.probeCapture = false
       gl.toneMapping = prevTM
       gl.setRenderTarget(prevTarget)
@@ -96,8 +132,7 @@ function Probe({ res }: { res: number }) {
     const s = st.current
     if (clock.elapsedTime - s.t < 0.5) return
     s.t = clock.elapsedTime
-    const room = roomAt(useStore.getState().doc.rooms, camera.position.x, camera.position.z)
-    const id = room?.id ?? ''
+    const id = focusRoom(camera)?.id ?? ''
     if (id !== s.room) {
       s.room = id
       clearTimeout(s.timer)
@@ -109,11 +144,12 @@ function Probe({ res }: { res: number }) {
     () => () => {
       const s = st.current
       clearTimeout(s.timer)
-      scene.environment = null
-      s.tex?.dispose()
+      if (ambient) scene.environment = null
+      setReflectionEnv(null)
+      s.target?.dispose()
       s.rt?.dispose()
       s.pm?.dispose()
-      s.tex = null
+      s.target = null
       s.rt = null
       s.pm = null
     },
@@ -236,7 +272,8 @@ export function Lighting() {
       {sky.night > 0.4 && <directionalLight position={[c.cx - dx * 30, 40, c.cz - dz * 30]} color="#8fa8ff" intensity={0.28 * sky.night} />}
       <Sky distance={450000} sunPosition={[dx * 100, Math.max(dy * 100, -5), dz * 100]} turbidity={sky.alt > 15 ? 3.5 : 9} rayleigh={sky.alt > 5 ? 1.2 : 2.6} mieCoefficient={0.005} mieDirectionalG={0.85} />
       {sky.night > 0.5 && <Stars radius={300} depth={40} count={2500} factor={5} fade speed={0} />}
-      {usingProbe ? <Probe res={q.probeRes} /> : <GenericEnv intensity={(0.25 + sky.sky * 0.5) * r.skyIntensity} />}
+      {usingProbe ? <Probe res={q.probeRes} ambient /> : <GenericEnv intensity={(0.25 + sky.sky * 0.5) * r.skyIntensity} />}
+      {!usingProbe && r.reflections && r.quality !== 'fast' && <Probe res={128} ambient={false} />}
       {usingProbe && <EnvIntensity v={r.skyIntensity} />}
       {q.windowLights > 0 && <WindowLights max={q.windowLights} sky={sky} />}
     </>

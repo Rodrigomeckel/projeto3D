@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { withoutProbe } from '../render/realReflect'
 import { CATALOG_BY_ID } from './catalog'
 import { buildParts, mergeBySlot } from './builders'
 import { getFixedMaterial, getThreeMaterial } from '../materials/textures'
@@ -8,6 +10,15 @@ import { FURNITURE_MODEL, fitClone, getReadyModel, loadModel } from './models'
 const cache = new Map<string, string>()
 let renderer: THREE.WebGLRenderer | null = null
 let failed = false
+let envSmall: THREE.Texture | null = null
+
+/** Ambiente de estúdio para que metais e espelhos não saiam pretos nas miniaturas. */
+function studioEnv(r: THREE.WebGLRenderer) {
+  const pm = new THREE.PMREMGenerator(r)
+  const tex = pm.fromScene(new RoomEnvironment(), 0.04).texture
+  pm.dispose()
+  return tex
+}
 
 function getRenderer() {
   if (failed) return null
@@ -58,7 +69,8 @@ export function getThumb(catalogId: string): string | null {
   cam.position.set(center.x + radius * 1.5, center.y + radius * 1.1, center.z + radius * 1.9)
   cam.lookAt(center)
   r.setClearColor(0x000000, 0)
-  r.render(scene, cam)
+  envSmall ??= studioEnv(r)
+  withoutProbe(envSmall, () => r.render(scene, cam))
   const url = r.domElement.toDataURL('image/png')
   geos.forEach((geo) => geo.dispose())
   if (!fm || glbModel) cache.set(catalogId, url)
@@ -66,6 +78,7 @@ export function getThumb(catalogId: string): string | null {
 }
 
 let bigR: THREE.WebGLRenderer | null = null
+let envBig: THREE.Texture | null = null
 /** Pré-visualização grande (usada em testes e na inspeção): ângulo az (graus), elevação el (graus). */
 export function renderPreview(catalogId: string, size = 480, az = 35, el = 22): string | null {
   const c = CATALOG_BY_ID[catalogId]
@@ -117,7 +130,9 @@ export function renderPreview(catalogId: string, size = 480, az = 35, el = 22): 
   const e = (el * Math.PI) / 180
   cam.position.set(center.x + Math.sin(a) * Math.cos(e) * radius * 2, center.y + Math.sin(e) * radius * 2, center.z + Math.cos(a) * Math.cos(e) * radius * 2)
   cam.lookAt(center)
-  bigR.render(scene, cam)
+  const big = bigR
+  envBig ??= studioEnv(big)
+  withoutProbe(envBig, () => big.render(scene, cam))
   const url = bigR.domElement.toDataURL('image/png')
   geos.forEach((geo) => geo.dispose())
   ;(window as unknown as { __lastTris?: number }).__lastTris = tris

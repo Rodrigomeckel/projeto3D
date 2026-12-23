@@ -115,5 +115,16 @@ BIBLIOTECA DE MOVEIS REALISTAS (HQ) - V6
   Todos podem ser trocados no painel de propriedades (material principal e secundario).
 - Desempenho: cada modelo HQ tem de ~1,5 mil a ~80 mil triangulos (camas capitone/dossel e estante sao os mais pesados).
   Uma casa cheia de itens HQ pesa bem mais que a de modelos simples; em placa integrada, use qualidade Rapido/Medio.
-- LIMITES: sao modelos parametricos feitos por codigo (nao escaneados); formas organicas sao aproximadas. Metais e
-  espelhos so ficam realistas no render (reflexos), nas miniaturas aparecem escuros.
+- LIMITES: sao modelos parametricos feitos por codigo (nao escaneados); formas organicas sao aproximadas.
+
+REFLEXOS REAIS - V6.1
+- Espelhos: refletem a cena em tempo real, no formato exato da peca (redondo, arco, organico, portas de armario),
+  inclusive nas vistas de edicao.
+- Pisos polidos (rugosidade ate 30%): reflexo real dos moveis, mais forte em angulo rasante. Vale para o ambiente onde
+  a camera esta ou para onde ela olha (um ambiente por vez).
+- Metais, vidros, loucas e pedras polidas: refletem o proprio comodo (mapa capturado da cena, alinhado as paredes).
+  E uma aproximacao: nao mostra cada objeto na posicao exata. Para reflexo fisicamente exato em tudo, use
+  Render > Exportacao > "Render realista (path tracing)".
+- Quantidade de espelhos ao mesmo tempo: 2 na edicao (os mais proximos a vista); ate 6 no modo Render conforme a qualidade.
+- Desempenho: o reflexo custa renderizacoes extras. Ele pausa enquanto voce arrasta um objeto. Se ficar lento, desligue em
+  Render > Qualidade > "Reflexos em espelhos e pisos polidos" ou use a qualidade Economico.

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { registerShiny } from '../render/realReflect'
 import type { MaterialDef } from './library'
 import { getMaterialDef } from './library'
 import type { MatRef } from '../types'
@@ -542,6 +543,7 @@ export function getThreeMaterial(
       m = new THREE.MeshPhysicalMaterial({ ...P, clearcoat: coat, clearcoatRoughness: Math.min(0.3, 0.03 + (ref.roughness ?? def.roughness) * 0.4), sheen, sheenRoughness: 0.5, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.4) })
     } else m = new THREE.MeshStandardMaterial(P)
   }
+  registerShiny(m)
   matCache.set(key, m)
   return m
 }
@@ -644,6 +646,7 @@ export function getFixedMaterial(slot: string): THREE.Material {
     default:
       m = new THREE.MeshStandardMaterial({ color: '#cccccc' })
   }
+  registerShiny(m)
   fixedCache.set(slot, m)
   return m
 }
