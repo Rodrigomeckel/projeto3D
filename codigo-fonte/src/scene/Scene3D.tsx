@@ -62,7 +62,7 @@ function Bridge() {
         <planeGeometry args={[400, 400]} />
         <meshBasicMaterial />
       </mesh>
-      {showGrid && mode !== 'presentation' && mode !== 'render' && (
+      {showGrid && mode !== 'presentation' && mode !== 'render' && mode !== 'walk' && (
         <Grid position={[0, -0.001, 0]} args={[60, 60]} cellSize={1} sectionSize={5} cellColor="#2b3140" sectionColor="#3d4558" fadeDistance={45} fadeStrength={1.5} infiniteGrid={false} />
       )}
     </>

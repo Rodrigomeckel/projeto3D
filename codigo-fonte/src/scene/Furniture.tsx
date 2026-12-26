@@ -50,8 +50,8 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims, shadow }: { 
     return mergeBySlot(parts)
   }, [cat, custom, model, item.w, item.h, item.d])
   useEffect(() => () => geos.forEach((g) => g.dispose()), [geos])
-  const main = useMemo(() => getThreeMaterial(item.mat, cat?.hq ? 'world' : 'object'), [item.mat, cat?.hq])
-  const accent = useMemo(() => getThreeMaterial(item.mat2 ?? item.mat, cat?.hq ? 'world' : 'object'), [item.mat, item.mat2, cat?.hq])
+  const main = useMemo(() => getThreeMaterial(item.mat, 'world'), [item.mat])
+  const accent = useMemo(() => getThreeMaterial(item.mat2 ?? item.mat, 'world'), [item.mat, item.mat2])
   // Só age se ESTE item for o primeiro objeto realmente visível sob o cursor (paredes bloqueiam).
   const mine = (e: { nativeEvent: MouseEvent | PointerEvent }) => {
     const p = pickAt(e.nativeEvent.clientX, e.nativeEvent.clientY)
@@ -76,8 +76,6 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims, shadow }: { 
   const night = sky.night > 0.5
   const light = cat?.light
   const showLight = !!light && item.lightOn !== false
-  const emissiveScale = showLight ? 1 : 0.1
-  void emissiveScale
   return (
     <group position={[item.x, item.elev, item.z]} rotation={[0, item.rot * DEG, 0]}>
       <group onClick={click} onPointerDown={dragStart} userData={{ kind: 'item', id: item.id }}>
@@ -88,7 +86,12 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims, shadow }: { 
           if (slot === 'main') m = main
           else if (slot === 'accent') m = accent
           else m = getFixedMaterial(slot as string)
-          return <mesh key={slot} geometry={g} material={m} castShadow receiveShadow />
+          const glows = slot === 'light' || slot === 'opal' || slot === 'linenShade'
+          // luminária apagada: lâmpada e cúpula deixam de brilhar
+          if (light && !showLight && glows) m = getFixedMaterial(slot === 'linenShade' ? 'paper' : 'white')
+          // a luz nasce dentro da lâmpada/haste: se a própria luminária fizesse sombra, ela bloquearia a luz
+          const casts = !glows && slot !== 'glass' && slot !== 'sheer' && (!light || (cat?.model === 'pendant' && slot === 'main'))
+          return <mesh key={slot} geometry={g} material={m} castShadow={casts} receiveShadow />
         })}
       </group>
       {selected && (
@@ -122,12 +125,13 @@ const ItemMesh = memo(function ItemMesh({ item, selected, showDims, shadow }: { 
         const type = item.lightType ?? light.type
         const color = item.lightK ? kelvinToHex(item.lightK) : item.lightColor ?? light.color
         const dist = item.lightRange ?? light.distance
-        const boost = 1 + sky.night * 1.2
+        // de dia a luz natural domina; as lâmpadas ganham força à noite
+        const boost = 0.55 + sky.night * 1.65
         const tilt = (item.lightTilt ?? 0) * DEG
         return type === 'spot' ? (
           <spotLight castShadow={shadow} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0008} shadow-normalBias={0.03} position={[0, light.y, 0]} color={color} intensity={(item.lightIntensity ?? light.intensity) * 6 * boost} distance={dist} angle={(item.lightAngle ?? 57) * DEG} penumbra={0.6} decay={1.6} target-position={[0, light.y - 3 * Math.cos(tilt), 3 * Math.sin(tilt)]} />
         ) : (
-          <pointLight castShadow={shadow} shadow-mapSize={[512, 512]} shadow-bias={-0.001} position={[0, light.y, 0]} color={color} intensity={(item.lightIntensity ?? light.intensity) * 3 * boost} distance={dist} decay={1.8} />
+          <pointLight castShadow={shadow} shadow-mapSize={[512, 512]} shadow-bias={-0.001} shadow-normalBias={0.025} position={[0, light.y, 0]} color={color} intensity={(item.lightIntensity ?? light.intensity) * 3 * boost} distance={dist} decay={1.8} />
         )
       })()}
     </group>

@@ -2,6 +2,7 @@
 // Convenção: a cabeceira fica em -Z (contra a parede), os pés da cama em +Z.
 import type { Builder } from '../builders'
 import { M, rrect } from './kit'
+import { drape } from './r-common'
 
 interface Dress {
   mw: number
@@ -16,7 +17,7 @@ interface Dress {
 }
 
 /** Mattress + roupa de cama: lençol dobrado, edredom com caimento, travesseiros, almofadas e manta. */
-function dressBed(m: M, o: Dress) {
+export function dressBed(m: M, o: Dress) {
   const { mw, zHead, zFoot, y0 } = o
   const th = o.thick ?? 0.26
   const len = zFoot - zHead
@@ -25,30 +26,25 @@ function dressBed(m: M, o: Dress) {
   m.box('bedding', mw, th, len, 0, y0, zc, { r: 0.075 })
   // lençol dobrado + edredom
   const dc = o.deco ?? 'main'
-  const z1 = zHead + 0.52
+  const n = mw < 1.15 ? 1 : Math.max(2, Math.round(mw / 0.72))
+  const euro = o.euro !== false
+  // com almofadões em pé, travesseiros e edredom começam um pouco mais à frente
+  const z1 = zHead + (euro ? 0.66 : 0.52)
   m.box('bedding', mw + 0.02, 0.078, 0.26, 0, top - 0.004, z1 - 0.12, { r: 0.03 })
-  m.box('accent', mw + 0.05, 0.07, zFoot - z1 + 0.03, 0, top - 0.004, (z1 + zFoot + 0.03) / 2 + 0.0, { r: 0.03 })
-  m.cyl('accent', 0.034, 0.034, mw + 0.05, 0, top + 0.036, z1 + 0.02, { rot: [0, 0, Math.PI / 2], seg: 24 })
-  // caimento nas laterais e nos pés
-  for (const s of [-1, 1]) m.box('accent', 0.03, 0.34, zFoot - z1 + 0.02, s * (mw / 2 + 0.03), top - 0.30, (z1 + zFoot) / 2 + 0.0, { r: 0.012 })
-  m.box('accent', mw + 0.08, 0.32, 0.03, 0, top - 0.29, zFoot + 0.03, { r: 0.012 })
-  // dobras suaves no edredom
-  for (let i = 0; i < 3; i++) m.cyl('accent', 0.02, 0.02, mw * 0.8, (i - 1) * 0.02, top + 0.06, z1 + 0.35 + i * 0.4, { rot: [0, 0, Math.PI / 2], seg: 16 })
-  // travesseiros
-  const n = Math.max(2, Math.round(mw / 0.72))
+  drape(m, 'accent', { halfW: mw / 2 + 0.028, z0: z1, z1: zFoot + 0.028, topY: top + 0.066, drop: 0.34, foot: true })
+  m.cyl('accent', 0.033, 0.033, mw + 0.04, 0, top + 0.033, z1 + 0.012, { rot: [0, 0, Math.PI / 2], seg: 24 })
+  // travesseiros: almofadão em pé na cabeceira, travesseiro apoiado nele e almofadas na frente
   const pw = Math.min(0.72, mw / n - 0.02)
   for (let i = 0; i < n; i++) {
     const x = (i - (n - 1) / 2) * (mw / n)
-    m.pillow('bedding', pw, 0.2, 0.44, x, top + 0.12, zHead + 0.30, { rot: [-0.28, 0, 0], n: 3.8, flat: 0.32, detail: 10 })
-    if (o.euro !== false) m.pillow('accent', Math.min(0.54, pw - 0.1), 0.18, 0.54, x, top + 0.28, zHead + 0.13, { rot: [-0.62, 0, 0], n: 3.8, flat: 0.32, detail: 9 })
+    if (euro) m.pillow('accent', Math.min(0.54, pw - 0.1), 0.17, 0.52, x, top + 0.26, zHead + 0.165, { rot: [-Math.PI / 2 - 0.3, 0, 0], n: 3.8, flat: 0.32, detail: 9 })
+    m.pillow('bedding', pw, 0.18, 0.42, x, top + (euro ? 0.125 : 0.115), zHead + (euro ? 0.45 : 0.25), { rot: [euro ? 0.32 : 0.2, 0, 0], n: 3.8, flat: 0.32, detail: 10 })
   }
-  m.pillow(dc, 0.44, 0.15, 0.44, -mw * 0.17, top + 0.15, zHead + 0.78, { rot: [-0.55, 0.3, 0.1], n: 3.6, flat: 0.34, detail: 8 })
-  m.pillow(dc, 0.36, 0.13, 0.36, mw * 0.14, top + 0.14, zHead + 0.74, { rot: [-0.6, -0.4, 0], n: 3.6, flat: 0.34, detail: 8 })
+  m.pillow(dc, 0.42, 0.14, 0.42, -mw * 0.17, top + 0.27, z1 + 0.035, { rot: [1.15, 0.22, 0.08], n: 3.6, flat: 0.34, detail: 8 })
+  m.pillow(dc, 0.34, 0.12, 0.34, mw * 0.13, top + 0.235, z1 + 0.1, { rot: [1.1, -0.3, 0], n: 3.6, flat: 0.34, detail: 8 })
   if (o.throwBlanket !== false) {
-    const tz = zFoot - 0.34
-    m.box(dc, mw * 0.98, 0.014, 0.5, 0, top + 0.064, tz, { r: 0.006 })
-    for (const s of [-1, 1]) m.box(dc, 0.014, 0.2, 0.5, s * (mw * 0.49), top - 0.136 + 0.07 - 0.0, tz, { r: 0.006 })
-    for (let i = 0; i < 18; i++) m.cyl(dc, 0.004, 0.004, 0.06, (i - 8.5) * (mw / 18.5), top + 0.036, zFoot - 0.04 + 0.04, { rot: [Math.PI / 2, 0, 0], seg: 6 })
+    const tz = zFoot - 0.56
+    drape(m, dc, { halfW: mw / 2 + 0.046, z0: tz, z1: tz + 0.46, topY: top + 0.082, drop: 0.24, wr: 1.4, seed: 4 })
   }
 }
 

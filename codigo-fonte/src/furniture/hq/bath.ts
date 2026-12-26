@@ -133,7 +133,7 @@ const showerWalkin: Builder = (w, h, d) => {
   m.box('main', w, 0.012, d, 0, 0, 0, { r: 0.002 })
   m.box('inox', w - 0.2, 0.014, 0.04, 0, 0.0, d / 2 - 0.12, { r: 0.002 })
   // vidro fixo + perfil preto
-  m.box('glass', 0.01, fh, d * 0.92, w / 2 - 0.03, 0.02, 0.0)
+  m.box('glass', 0.01, fh - 0.012, d * 0.92, w / 2 - 0.03, 0.021, 0.0)
   m.box('blackmetal', 0.03, fh, 0.03, w / 2 - 0.03, 0.01, d * 0.46, { r: 0.004 })
   m.box('blackmetal', 0.03, 0.03, d * 0.92, w / 2 - 0.03, fh - 0.01, 0.0, { r: 0.004 })
   m.box('blackmetal', 0.03, 0.03, d * 0.92, w / 2 - 0.03, 0.01, 0.0, { r: 0.004 })

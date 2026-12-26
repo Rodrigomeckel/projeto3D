@@ -1,9 +1,12 @@
 import * as THREE from 'three'
 import { registerShiny } from '../render/realReflect'
-import type { MaterialDef } from './library'
+import type { MaterialDef, PhotoSpec } from './library'
 import { getMaterialDef } from './library'
 import type { MatRef } from '../types'
-import { drawBoucle, drawFluted, drawMarbleHQ, drawRattan, drawTerrazzo, drawVeneer } from './hqTextures'
+import { drawBoucle, drawFluted, drawRattan, drawTerrazzo, drawVeneer } from './hqTextures'
+import { photo } from './photos'
+import { artTexture, grilleTexture, leafTexture } from './decorTextures'
+import { VEINED, drawChevronPaper, drawDamaskPaper, drawGrains, drawPorcelain, drawQuartzite, drawStripePaper, drawTravertine, drawVeined } from './stone'
 
 // ---------- gerador pseudo-aleatório determinístico ----------
 function rng(seed: number) {
@@ -24,10 +27,10 @@ const hash = (s: string) => {
 
 const SIZE = 512
 
-function mk(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function mk(size = SIZE): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas')
-  c.width = c.height = SIZE
-  return [c, c.getContext('2d')!]
+  c.width = c.height = size
+  return [c, c.getContext('2d', { willReadFrequently: true })!]
 }
 
 function drawWood(ctx: CanvasRenderingContext2D, pal: string[], r: () => number, planks: boolean) {
@@ -66,72 +69,6 @@ function drawWood(ctx: CanvasRenderingContext2D, pal: string[], r: () => number,
       ctx.fillRect(jx, y, 1.5, h)
     }
   }
-}
-
-function drawMarble(ctx: CanvasRenderingContext2D, pal: string[], r: () => number) {
-  ctx.fillStyle = pal[0]
-  ctx.fillRect(0, 0, SIZE, SIZE)
-  // nuvens suaves
-  for (let i = 0; i < 40; i++) {
-    const g = ctx.createRadialGradient(r() * SIZE, r() * SIZE, 0, r() * SIZE, r() * SIZE, 40 + r() * 120)
-    g.addColorStop(0, `rgba(180,180,185,${0.05 + r() * 0.08})`)
-    g.addColorStop(1, 'rgba(255,255,255,0)')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, SIZE, SIZE)
-  }
-  // veios (caminhada aleatória, repetida nas bordas para a textura emendar)
-  for (let i = 0; i < 9; i++) {
-    let x = r() * SIZE
-    let y = r() * SIZE
-    let ang = r() * Math.PI * 2
-    const col = pal[1 + (i % (pal.length - 1))]
-    ctx.strokeStyle = col
-    ctx.globalAlpha = 0.25 + r() * 0.5
-    ctx.lineWidth = 0.6 + r() * 2.2
-    for (const [ox, oy] of [[0, 0], [SIZE, 0], [-SIZE, 0], [0, SIZE], [0, -SIZE]] as const) {
-      let px = x + ox
-      let py = y + oy
-      let a = ang
-      ctx.beginPath()
-      ctx.moveTo(px, py)
-      const rr = rng(i * 99 + 7)
-      for (let s = 0; s < 40; s++) {
-        a += (rr() - 0.5) * 0.9
-        px += Math.cos(a) * 14
-        py += Math.sin(a) * 14
-        ctx.lineTo(px, py)
-      }
-      ctx.stroke()
-    }
-    void x
-    void y
-  }
-  ctx.globalAlpha = 1
-}
-
-function drawGranite(ctx: CanvasRenderingContext2D, pal: string[], r: () => number) {
-  ctx.fillStyle = pal[0]
-  ctx.fillRect(0, 0, SIZE, SIZE)
-  for (let i = 0; i < 9000; i++) {
-    ctx.fillStyle = pal[1 + Math.floor(r() * (pal.length - 1))]
-    ctx.globalAlpha = 0.25 + r() * 0.6
-    const s = 0.8 + r() * 2.4
-    ctx.fillRect(r() * SIZE, r() * SIZE, s, s)
-  }
-  ctx.globalAlpha = 1
-}
-
-function drawTile(ctx: CanvasRenderingContext2D, pal: string[], r: () => number) {
-  ctx.fillStyle = pal[Math.floor(r() * pal.length)]
-  ctx.fillRect(0, 0, SIZE, SIZE)
-  for (let i = 0; i < 1800; i++) {
-    ctx.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '0,0,0'},${r() * 0.05})`
-    ctx.fillRect(r() * SIZE, r() * SIZE, 2 + r() * 8, 2 + r() * 8)
-  }
-  // rejunte
-  ctx.strokeStyle = 'rgba(40,40,40,0.55)'
-  ctx.lineWidth = 3
-  ctx.strokeRect(0, 0, SIZE, SIZE)
 }
 
 function drawConcrete(ctx: CanvasRenderingContext2D, pal: string[], r: () => number, soft: boolean) {
@@ -238,57 +175,6 @@ function drawRipple(ctx: CanvasRenderingContext2D, pal: string[], r: () => numbe
   }
 }
 
-function drawStripes(ctx: CanvasRenderingContext2D, pal: string[], _r: () => number) {
-  ctx.fillStyle = pal[0]
-  ctx.fillRect(0, 0, SIZE, SIZE)
-  const n = 8
-  const w = SIZE / n
-  for (let i = 0; i < n; i += 2) {
-    ctx.fillStyle = pal[1]
-    ctx.fillRect(i * w, 0, w * 0.55, SIZE)
-    ctx.fillStyle = pal[2]
-    ctx.fillRect(i * w + w * 0.55, 0, w * 0.1, SIZE)
-  }
-}
-
-function drawDamask(ctx: CanvasRenderingContext2D, pal: string[], _r: () => number) {
-  ctx.fillStyle = pal[0]
-  ctx.fillRect(0, 0, SIZE, SIZE)
-  const motif = (cx: number, cy: number) => {
-    ctx.fillStyle = pal[1]
-    ctx.beginPath()
-    ctx.moveTo(cx, cy - 56)
-    ctx.bezierCurveTo(cx + 40, cy - 30, cx + 40, cy + 30, cx, cy + 56)
-    ctx.bezierCurveTo(cx - 40, cy + 30, cx - 40, cy - 30, cx, cy - 56)
-    ctx.fill()
-    ctx.fillStyle = pal[2]
-    ctx.beginPath()
-    ctx.arc(cx, cy, 11, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = pal[1]
-    ctx.fillRect(cx - 30, cy - 2, 60, 4)
-  }
-  motif(SIZE * 0.25, SIZE * 0.25)
-  motif(SIZE * 0.75, SIZE * 0.75)
-  motif(SIZE * 0.75, SIZE * 0.25 - 0)
-  motif(SIZE * 0.25, SIZE * 0.75)
-}
-
-function drawChevron(ctx: CanvasRenderingContext2D, pal: string[], _r: () => number) {
-  ctx.fillStyle = pal[0]
-  ctx.fillRect(0, 0, SIZE, SIZE)
-  const h = SIZE / 8
-  ctx.lineWidth = h * 0.35
-  for (let i = -1; i < 9; i++) {
-    ctx.strokeStyle = i % 2 ? pal[1] : pal[2]
-    ctx.beginPath()
-    ctx.moveTo(0, i * h + h)
-    ctx.lineTo(SIZE / 2, i * h)
-    ctx.lineTo(SIZE, i * h + h)
-    ctx.stroke()
-  }
-}
-
 function drawCeiling(ctx: CanvasRenderingContext2D, pal: string[], _r: () => number) {
   ctx.fillStyle = pal[0]
   ctx.fillRect(0, 0, SIZE, SIZE)
@@ -300,37 +186,55 @@ function drawCeiling(ctx: CanvasRenderingContext2D, pal: string[], _r: () => num
   ctx.strokeRect(20, 20, SIZE - 40, SIZE - 40)
 }
 
+const LARGE = new Set(['marble', 'granite', 'tile', 'damask', 'stripes', 'chevron'])
+
+const GRAINS: Record<string, { cell: number; contrast: number; flecks: number }> = {
+  'granite-black': { cell: 9, contrast: 0.85, flecks: 900 },
+  'granite-grey': { cell: 9, contrast: 0.8, flecks: 500 },
+  'granite-white': { cell: 10, contrast: 0.75, flecks: 450 },
+  'granite-ubatuba': { cell: 10, contrast: 0.9, flecks: 700 },
+  'granite-amarelo': { cell: 14, contrast: 0.8, flecks: 500 },
+  'stone-natural': { cell: 16, contrast: 0.7, flecks: 200 },
+  'quartz-white': { cell: 5, contrast: 0.45, flecks: 300 },
+  'quartz-grey': { cell: 5, contrast: 0.5, flecks: 500 },
+  'quartz-black': { cell: 5, contrast: 0.45, flecks: 800 },
+  'quartz-cream': { cell: 6, contrast: 0.45, flecks: 300 },
+}
+
 function paintTexture(def: MaterialDef): HTMLCanvasElement {
-  const [c, ctx] = mk()
+  const size = LARGE.has(def.tex) ? 1024 : SIZE
+  const [c, ctx] = mk(size)
   const r = rng(hash(def.id))
   const pal = def.palette ?? ['#cccccc', '#aaaaaa', '#eeeeee']
   switch (def.tex) {
     case 'wood':
-      drawVeneer(ctx, pal, r, SIZE)
+      drawVeneer(ctx, pal, r, size)
       break
     case 'plank':
       drawWood(ctx, pal, r, true)
       break
     case 'marble':
-      drawMarbleHQ(ctx, pal, r, SIZE)
+      if (VEINED[def.id]) drawVeined(ctx, VEINED[def.id], r, size)
+      else if (def.id === 'marble-travertine') drawTravertine(ctx, pal, r, size)
+      else drawQuartzite(ctx, pal, r, size)
       break
     case 'terrazzo':
-      drawTerrazzo(ctx, pal, r, SIZE)
+      drawTerrazzo(ctx, pal, r, size)
       break
     case 'boucle':
-      drawBoucle(ctx, pal, r, SIZE)
+      drawBoucle(ctx, pal, r, size)
       break
     case 'rattan':
-      drawRattan(ctx, pal, r, SIZE)
+      drawRattan(ctx, pal, r, size)
       break
     case 'fluted':
-      drawFluted(ctx, pal, r, SIZE)
+      drawFluted(ctx, pal, r, size)
       break
     case 'granite':
-      drawGranite(ctx, pal, r)
+      drawGrains(ctx, pal, r, size, GRAINS[def.id] ?? { cell: 8, contrast: 0.7, flecks: 500 })
       break
     case 'tile':
-      drawTile(ctx, pal, r)
+      drawPorcelain(ctx, pal, r, size)
       break
     case 'concrete':
       drawConcrete(ctx, pal, r, false)
@@ -354,13 +258,13 @@ function paintTexture(def: MaterialDef): HTMLCanvasElement {
       drawRipple(ctx, pal, r)
       break
     case 'stripes':
-      drawStripes(ctx, pal, r)
+      drawStripePaper(ctx, pal, r, size)
       break
     case 'damask':
-      drawDamask(ctx, pal, r)
+      drawDamaskPaper(ctx, pal, r, size)
       break
     case 'chevron':
-      drawChevron(ctx, pal, r)
+      drawChevronPaper(ctx, pal, r, size)
       break
     case 'ceiling':
       drawCeiling(ctx, pal, r)
@@ -371,8 +275,119 @@ function paintTexture(def: MaterialDef): HTMLCanvasElement {
   return c
 }
 
+// ---------- texturas fotográficas ----------
+const hexRGB = (c: string): [number, number, number] => {
+  const n = parseInt(c.replace('#', ''), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+/** Desenha a foto (opcionalmente girada 90° no sentido anti-horário). */
+function drawPhoto(im: HTMLImageElement, rot: boolean): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const [c, ctx] = mk(SIZE)
+  if (rot) {
+    ctx.translate(0, SIZE)
+    ctx.rotate(-Math.PI / 2)
+  }
+  ctx.drawImage(im, 0, 0, SIZE, SIZE)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  return [c, ctx]
+}
+
+/** Cor da foto: como está, recolorida pela paleta (mantendo o veio) ou em cinza para tingir. */
+function photoColor(def: MaterialDef, spec: PhotoSpec): HTMLCanvasElement | null {
+  const im = photo(spec.set + '_c')
+  if (!im) return null
+  const [c, ctx] = drawPhoto(im, !!spec.rot)
+  if (spec.mode === 'color') return c
+  const img = ctx.getImageData(0, 0, SIZE, SIZE)
+  const d = img.data
+  const N = SIZE * SIZE
+  let sum = 0
+  let sum2 = 0
+  const L = new Float32Array(N)
+  for (let i = 0; i < N; i++) {
+    const v = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114
+    L[i] = v
+    sum += v
+    sum2 += v * v
+  }
+  const mean = sum / N
+  const sd = Math.max(1, Math.sqrt(Math.max(0, sum2 / N - mean * mean)))
+  const k = spec.contrast ?? 0.08
+  if (spec.mode === 'gray') {
+    for (let i = 0; i < N; i++) {
+      const z = Math.max(-2.6, Math.min(2.6, (L[i] - mean) / sd))
+      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = Math.min(255, 232 * (1 + z * k))
+    }
+  } else {
+    const pal = (def.palette ?? ['#a97c48']).map(hexRGB)
+    const base = [0, 1, 2].map((ch) => pal.reduce((a, p) => a + p[ch], 0) / pal.length)
+    const lum = base[0] * 0.299 + base[1] * 0.587 + base[2] * 0.114
+    const chroma = (lum / mean) * 0.5
+    for (let i = 0; i < N; i++) {
+      const z = Math.max(-2.6, Math.min(2.6, (L[i] - mean) / sd))
+      const m = Math.exp(z * k)
+      for (let ch = 0; ch < 3; ch++) {
+        // veios escuros puxam para o quente, como na lâmina natural
+        const warm = z < 0 ? 1 + z * ch * 0.012 : 1
+        d[i * 4 + ch] = Math.min(255, Math.max(0, base[ch] * m * warm + (d[i * 4 + ch] - L[i]) * chroma))
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+  return c
+}
+
+const reliefCache = new Map<string, { normal: THREE.CanvasTexture | null; rough: THREE.CanvasTexture | null; roughMean: number }>()
+
+function dataTex(c: HTMLCanvasElement): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.NoColorSpace
+  t.anisotropy = maxAniso
+  return t
+}
+
+/** Mapas de relevo (normal) e rugosidade/oclusão da foto, girados junto com a cor. */
+function photoRelief(set: string, rot: boolean) {
+  const key = `${set}|${rot ? 1 : 0}`
+  let v = reliefCache.get(key)
+  if (v) return v
+  let normal: THREE.CanvasTexture | null = null
+  let rough: THREE.CanvasTexture | null = null
+  let roughMean = 1
+  const nim = photo(set + '_n')
+  if (nim) {
+    const [c, ctx] = drawPhoto(nim, rot)
+    if (rot) {
+      // ao girar a imagem, as componentes X/Y da normal giram junto: x' = -y, y' = x
+      const img = ctx.getImageData(0, 0, SIZE, SIZE)
+      const d = img.data
+      for (let i = 0; i < d.length; i += 4) {
+        const r0 = d[i]
+        d[i] = 255 - d[i + 1]
+        d[i + 1] = r0
+      }
+      ctx.putImageData(img, 0, 0)
+    }
+    normal = dataTex(c)
+  }
+  const rim = photo(set + '_r')
+  if (rim) {
+    const [c, ctx] = drawPhoto(rim, rot)
+    const d = ctx.getImageData(0, 0, SIZE, SIZE).data
+    let sum = 0
+    for (let i = 1; i < d.length; i += 64) sum += d[i]
+    roughMean = Math.max(0.15, sum / (d.length / 64) / 255)
+    rough = dataTex(c)
+  }
+  v = { normal, rough, roughMean }
+  reliefCache.set(key, v)
+  return v
+}
+
 // texturas com relevo (bump derivado da própria textura)
-const BUMPY = new Set(['terrazzo', 'boucle', 'rattan', 'fluted', 'tile', 'brick', 'concrete', 'burnt', 'leather', 'linen', 'wood', 'plank', 'granite', 'ripple', 'damask', 'ceiling'])
+const BUMPY = new Set(['boucle', 'rattan', 'fluted', 'tile', 'brick', 'concrete', 'burnt', 'leather', 'linen', 'wood', 'plank', 'ripple', 'ceiling'])
 
 // ---------- caches ----------
 const texCache = new Map<string, THREE.CanvasTexture>()
@@ -383,21 +398,90 @@ export function setMaxAnisotropy(n: number) {
   maxAniso = Math.min(8, Math.max(1, n))
 }
 
-/** space "world": UVs em metros (paredes/pisos). "object": UV 0..1 por face (móveis). */
-function getTexture(def: MaterialDef, space: 'world' | 'object'): THREE.CanvasTexture | null {
-  if (def.tex === 'none') return null
-  const key = `${def.id}|${space}`
-  let t = texCache.get(key)
-  if (!t) {
-    t = new THREE.CanvasTexture(paintTexture(def))
-    t.wrapS = t.wrapT = THREE.RepeatWrapping
-    t.colorSpace = THREE.SRGBColorSpace
-    t.anisotropy = maxAniso
-    if (space === 'world') t.repeat.set(1 / def.tile, 1 / def.tile)
-    else t.repeat.set(def.tex === 'wood' || def.tex === 'plank' ? 1 : 1.5, def.tex === 'wood' || def.tex === 'plank' ? 1 : 1.5)
-    texCache.set(key, t)
+type Variant = '' | 'floor' | 'wall'
+
+interface MapSet {
+  map: THREE.CanvasTexture | null
+  normal: THREE.CanvasTexture | null
+  nStr: number
+  rough: THREE.CanvasTexture | null
+  roughMean: number
+}
+
+const specFor = (def: MaterialDef, variant: Variant) => (variant === 'floor' && def.floor ? def.floor : def.photo)
+
+/** Repetição da textura: "world" usa UVs em metros; "object" usa UV 0..1 por face. */
+function setRepeat(t: THREE.Texture, def: MaterialDef, space: 'world' | 'object', tile: number) {
+  if (space === 'world') t.repeat.set(1 / tile, 1 / tile)
+  else {
+    const k = def.tex === 'wood' || def.tex === 'plank' ? 1 : 1.5
+    t.repeat.set(k, k)
   }
+}
+
+/** space "world": UVs em metros (paredes, pisos e móveis). "object": UV 0..1 por face. */
+function getTexture(def: MaterialDef, space: 'world' | 'object', variant: Variant): THREE.CanvasTexture | null {
+  const spec = specFor(def, variant)
+  const key = `${def.id}|${space}|${variant}`
+  let t = texCache.get(key)
+  if (t) return t
+  let canvas: HTMLCanvasElement | null = null
+  if (spec && spec.mode !== 'relief') canvas = photoColor(def, spec)
+  if (!canvas) {
+    if (def.tex === 'none') return null
+    canvas = paintTexture(def)
+  }
+  t = new THREE.CanvasTexture(canvas)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = maxAniso
+  setRepeat(t, def, space, spec?.tile ?? def.tile)
+  texCache.set(key, t)
   return t
+}
+
+const mapCache = new Map<string, MapSet>()
+
+/** Conjunto de mapas (cor, relevo, rugosidade) de um acabamento. */
+function getMaps(def: MaterialDef, space: 'world' | 'object', variant: Variant): MapSet {
+  const key = `${def.id}|${space}|${variant}`
+  let m = mapCache.get(key)
+  if (m) return m
+  m = { map: null, normal: null, nStr: 0, rough: null, roughMean: 1 }
+  const spec = specFor(def, variant)
+  if (variant === 'wall' && !spec && def.category === 'Pintura' && def.roughness > 0.5) {
+    // pintura em parede: textura de reboco bem sutil (só relevo), como numa parede real
+    const relief = photoRelief('plaster', false)
+    if (relief.normal) {
+      m.normal = relief.normal.clone()
+      m.normal.needsUpdate = true
+      setRepeat(m.normal, def, 'world', 1.6)
+      m.nStr = 0.14
+    }
+  } else {
+    m.map = getTexture(def, space, variant)
+    if (spec) {
+      const relief = photoRelief(spec.set, !!spec.rot)
+      const tile = spec.tile ?? def.tile
+      if (relief.normal) {
+        m.normal = relief.normal.clone()
+        m.normal.needsUpdate = true
+        setRepeat(m.normal, def, space, tile)
+        m.nStr = spec.normal ?? 0.7
+      }
+      if (relief.rough) {
+        m.rough = relief.rough.clone()
+        m.rough.needsUpdate = true
+        setRepeat(m.rough, def, space, tile)
+        m.roughMean = relief.roughMean
+      }
+    } else if (m.map && (BUMPY.has(def.tex) || (def.tex === 'granite' && def.roughness > 0.5))) {
+      m.normal = follow(derivedMap(def, m.map, 'normal'), m.map) as THREE.CanvasTexture
+      m.nStr = def.tex === 'tile' || def.tex === 'brick' ? 0.55 : def.tex === 'fluted' ? 1.2 : 0.8
+    }
+  }
+  mapCache.set(key, m)
+  return m
 }
 
 const derivedCache = new Map<string, THREE.CanvasTexture>()
@@ -477,24 +561,15 @@ function follow(d: THREE.Texture, base: THREE.Texture): THREE.Texture {
 export function getThreeMaterial(
   ref: MatRef,
   space: 'world' | 'object' = 'world',
-  extra?: { side?: THREE.Side },
+  extra?: { side?: THREE.Side; floor?: boolean; wall?: boolean },
 ): THREE.Material {
   const def = getMaterialDef(ref.id)
   const side = extra?.side ?? THREE.FrontSide
-  const key = `${ref.id}|${ref.color ?? ''}|${ref.roughness ?? ''}|${ref.metalness ?? ''}|${ref.scale ?? ''}|${ref.rot ?? ''}|${ref.opacity ?? ''}|${ref.normal ?? ''}|${ref.ao ?? ''}|${ref.refl ?? ''}|${ref.bump ?? ''}|${space}|${side}`
+  const variant: Variant = extra?.floor && def.floor ? 'floor' : extra?.wall ? 'wall' : ''
+  const key = `${ref.id}|${ref.color ?? ''}|${ref.roughness ?? ''}|${ref.metalness ?? ''}|${ref.scale ?? ''}|${ref.rot ?? ''}|${ref.opacity ?? ''}|${ref.normal ?? ''}|${ref.ao ?? ''}|${ref.refl ?? ''}|${ref.bump ?? ''}|${space}|${side}|${variant}`
   let m = matCache.get(key)
   if (m) return m
   const color = new THREE.Color(ref.color ?? def.color)
-  const base = getTexture(def, space)
-  let tex: THREE.Texture | null = base
-  if (base && ((ref.scale && ref.scale !== 1) || ref.rot)) {
-    tex = base.clone()
-    tex.needsUpdate = true
-    const k = 1 / (ref.scale && ref.scale > 0 ? ref.scale : 1)
-    tex.repeat.set(base.repeat.x * k, base.repeat.y * k)
-    tex.center.set(0.5, 0.5)
-    tex.rotation = ((ref.rot ?? 0) * Math.PI) / 180
-  }
   const opacity = ref.opacity ?? 1
   if (def.transmissive) {
     m = new THREE.MeshPhysicalMaterial({
@@ -509,40 +584,56 @@ export function getThreeMaterial(
       clearcoat: 1,
       clearcoatRoughness: 0.02,
     })
-  } else {
-    const bumpy = !!base && BUMPY.has(def.tex)
-    const nStr = ref.normal ?? (def.tex === 'leather' || def.tex === 'linen' ? 0.7 : 0.9)
-    const aoStr = ref.ao ?? (AO_DEFAULT.has(def.tex) ? 0.6 : 0)
-    const coat = ref.refl ?? def.clearcoat ?? (def.roughness <= 0.2 && ['Mármore', 'Porcelanato', 'Quartzo', 'Granito'].includes(def.category) ? 0.6 : 0)
-    const sheen = def.sheen ?? 0
-    const P: THREE.MeshPhysicalMaterialParameters = {
-      color,
-      map: tex,
-      roughness: ref.roughness ?? def.roughness,
-      metalness: ref.metalness ?? def.metalness,
-      side,
-      transparent: opacity < 0.999,
-      opacity,
-      depthWrite: opacity >= 0.999,
-    }
-    if (bumpy && tex && base) {
-      if (nStr > 0) {
-        P.normalMap = follow(derivedMap(def, base, 'normal'), tex)
-        P.normalScale = new THREE.Vector2(nStr, nStr)
-      }
-      if (aoStr > 0) {
-        P.aoMap = follow(derivedMap(def, base, 'ao'), tex)
-        P.aoMapIntensity = aoStr
-      }
-      if ((ref.bump ?? 0) > 0) {
-        P.bumpMap = tex
-        P.bumpScale = ref.bump! * 0.6
-      }
-    }
-    if (coat > 0 || sheen > 0) {
-      m = new THREE.MeshPhysicalMaterial({ ...P, clearcoat: coat, clearcoatRoughness: Math.min(0.3, 0.03 + (ref.roughness ?? def.roughness) * 0.4), sheen, sheenRoughness: 0.5, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.4) })
-    } else m = new THREE.MeshStandardMaterial(P)
+    registerShiny(m)
+    matCache.set(key, m)
+    return m
   }
+  const maps = getMaps(def, space, variant)
+  // escala/rotação escolhidas pelo usuário valem para todos os mapas
+  const adjust = (t: THREE.Texture | null) => {
+    if (!t || !((ref.scale && ref.scale !== 1) || ref.rot)) return t
+    const c = t.clone()
+    c.needsUpdate = true
+    const k = 1 / (ref.scale && ref.scale > 0 ? ref.scale : 1)
+    c.repeat.set(t.repeat.x * k, t.repeat.y * k)
+    c.center.set(0.5, 0.5)
+    c.rotation = ((ref.rot ?? 0) * Math.PI) / 180
+    return c
+  }
+  const tex = adjust(maps.map)
+  const rough = ref.roughness ?? def.roughness
+  const nStr = ref.normal ?? maps.nStr
+  const rtex = adjust(maps.rough)
+  const aoStr = ref.ao ?? (rtex ? 0.55 : AO_DEFAULT.has(def.tex) ? 0.5 : 0)
+  const lacquer = def.category === 'Pintura' && rough <= 0.2
+  const coat = ref.refl ?? def.clearcoat ?? (lacquer ? 0.5 : rough <= 0.2 && ['Mármore', 'Porcelanato', 'Quartzo', 'Granito'].includes(def.category) ? 0.35 : 0)
+  const sheen = def.sheen ?? 0
+  const P: THREE.MeshPhysicalMaterialParameters = {
+    color,
+    map: tex,
+    roughness: rtex ? rough / maps.roughMean : rough,
+    metalness: ref.metalness ?? def.metalness,
+    side,
+    transparent: opacity < 0.999,
+    opacity,
+    depthWrite: opacity >= 0.999,
+  }
+  if (maps.normal && nStr > 0) {
+    P.normalMap = adjust(maps.normal)
+    P.normalScale = new THREE.Vector2(nStr, nStr)
+  }
+  if (rtex) P.roughnessMap = rtex
+  if (aoStr > 0 && (rtex || maps.map)) {
+    P.aoMap = rtex ?? (follow(derivedMap(def, maps.map!, 'ao'), tex!) as THREE.CanvasTexture)
+    P.aoMapIntensity = aoStr
+  }
+  if ((ref.bump ?? 0) > 0 && tex) {
+    P.bumpMap = tex
+    P.bumpScale = ref.bump! * 0.6
+  }
+  if (coat > 0 || sheen > 0) {
+    m = new THREE.MeshPhysicalMaterial({ ...P, clearcoat: coat, clearcoatRoughness: Math.min(0.3, 0.03 + rough * 0.4), sheen, sheenRoughness: 0.45, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35) })
+  } else m = new THREE.MeshStandardMaterial(P)
   registerShiny(m)
   matCache.set(key, m)
   return m
@@ -551,7 +642,7 @@ export function getThreeMaterial(
 /** Aplica o tipo de vidro ao material compartilhado (janelas e móveis). Sem refração real: tonalidade, opacidade e reflexo. */
 export function setGlassType(t: 'clear' | 'smoke' | 'reflective' | 'frosted') {
   const g = getFixedMaterial('glass') as THREE.MeshPhysicalMaterial
-  const P = { clear: ['#cfe9ef', 0.22, 0.03, 0, 1.6], smoke: ['#3a4047', 0.55, 0.04, 0, 1.4], reflective: ['#9fb7c4', 0.4, 0.02, 0.6, 2.6], frosted: ['#e8f1f3', 0.6, 0.55, 0, 1.0] }[t] as [string, number, number, number, number]
+  const P = { clear: ['#4d6f78', 0.11, 0.02, 0, 0.8], smoke: ['#3a4047', 0.55, 0.04, 0, 1.4], reflective: ['#9fb7c4', 0.4, 0.02, 0.6, 2.6], frosted: ['#e8f1f3', 0.6, 0.55, 0, 1.0] }[t] as [string, number, number, number, number]
   g.color.set(P[0])
   g.opacity = P[1]
   g.roughness = P[2]
@@ -561,6 +652,10 @@ export function setGlassType(t: 'clear' | 'smoke' | 'reflective' | 'frosted') {
 
 /** Materiais fixos para peças auxiliares (puxadores, telas, vidros...). */
 const fixedCache = new Map<string, THREE.Material>()
+const keepFixed = (slot: string, m: THREE.Material) => {
+  fixedCache.set(slot, m)
+  return m
+}
 export function getFixedMaterial(slot: string): THREE.Material {
   let m = fixedCache.get(slot)
   if (m) return m
@@ -582,14 +677,14 @@ export function getFixedMaterial(slot: string): THREE.Material {
       break
     case 'glass':
       m = new THREE.MeshPhysicalMaterial({
-        color: '#cfe9ef',
-        roughness: 0.03,
+        color: '#4d6f78',
+        roughness: 0.02,
         metalness: 0,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.13,
         depthWrite: false,
         side: THREE.DoubleSide,
-        envMapIntensity: 1.6,
+        envMapIntensity: 0.8,
       })
       break
     case 'mirror':
@@ -601,14 +696,59 @@ export function getFixedMaterial(slot: string): THREE.Material {
     case 'leaf2':
       m = new THREE.MeshStandardMaterial({ color: '#5a9a4e', roughness: 0.7, metalness: 0 })
       break
+    case 'slab':
+      m = new THREE.MeshStandardMaterial({ color: '#8d8a84', roughness: 0.93, metalness: 0 })
+      break
     case 'soil':
       m = new THREE.MeshStandardMaterial({ color: '#3b2b20', roughness: 1, metalness: 0 })
       break
+    // madeiras e pedra com textura real para pés, tampos e detalhes
     case 'wood':
-      m = new THREE.MeshStandardMaterial({ color: '#8a6a47', roughness: 0.6, metalness: 0 })
+    case 'woodWalnut':
+      return keepFixed(slot, getThreeMaterial({ id: 'wood-walnut' }, 'world'))
+    case 'woodOak':
+      return keepFixed(slot, getThreeMaterial({ id: 'wood-oak' }, 'world'))
+    case 'stone':
+      return keepFixed(slot, getThreeMaterial({ id: 'marble-carrara' }, 'world'))
+    case 'stoneDark':
+      return keepFixed(slot, getThreeMaterial({ id: 'marble-marquina' }, 'world'))
+    case 'linenShade':
+      m = new THREE.MeshStandardMaterial({ color: '#efe3cc', emissive: new THREE.Color('#ffd59a'), emissiveIntensity: 0.55, roughness: 0.9, side: THREE.DoubleSide })
+      break
+    case 'paper':
+      m = new THREE.MeshStandardMaterial({ color: '#ece6d8', roughness: 0.95 })
+      break
+    case 'ink':
+      m = new THREE.MeshStandardMaterial({ color: '#8b9097', roughness: 0.55, metalness: 0.1 })
+      break
+    case 'leafA':
+      m = new THREE.MeshStandardMaterial({ map: leafTexture('#34602f', 'rgba(176,205,128,0.75)', 3), roughness: 0.5, side: THREE.DoubleSide })
+      break
+    case 'leafB':
+      m = new THREE.MeshStandardMaterial({ map: leafTexture('#47753a', 'rgba(198,220,150,0.7)', 11), roughness: 0.55, side: THREE.DoubleSide })
+      break
+    case 'art1':
+    case 'art2':
+    case 'art3':
+      m = new THREE.MeshStandardMaterial({ map: artTexture(Number(slot.slice(3)) as 1 | 2 | 3), roughness: 0.82 })
+      break
+    case 'grille':
+      m = new THREE.MeshStandardMaterial({ map: grilleTexture(), roughness: 0.95 })
+      break
+    case 'lemon':
+      m = new THREE.MeshStandardMaterial({ color: '#e7c62f', roughness: 0.42 })
+      break
+    case 'apple':
+      m = new THREE.MeshPhysicalMaterial({ color: '#9e2b24', roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.2 })
+      break
+    case 'tangerine':
+      m = new THREE.MeshStandardMaterial({ color: '#dc7a1d', roughness: 0.48 })
+      break
+    case 'display':
+      m = new THREE.MeshStandardMaterial({ color: '#0a1416', emissive: new THREE.Color('#9fdcec'), emissiveIntensity: 0.55, roughness: 0.2 })
       break
     case 'light':
-      m = new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: new THREE.Color('#ffe9b0'), emissiveIntensity: 2.2, roughness: 0.4 })
+      m = new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: new THREE.Color('#ffe9b0'), emissiveIntensity: 1.5, roughness: 0.4 })
       break
     case 'ceramic':
       m = new THREE.MeshPhysicalMaterial({ color: '#f6f6f3', roughness: 0.07, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.1 })
@@ -659,6 +799,9 @@ export function disposeMaterialCaches() {
   texCache.clear()
   matCache.clear()
   fixedCache.clear()
+  mapCache.clear()
+  reliefCache.clear()
+  derivedCache.clear()
 }
 
 // ---- ambiente atual (usado por materiais com reflexo ajustado manualmente) ----

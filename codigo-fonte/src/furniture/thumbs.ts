@@ -54,8 +54,8 @@ export function getThumb(catalogId: string): string | null {
   const g = new THREE.Group()
   const geos = glbModel ? new Map() : mergeBySlot(buildParts(c.model, c.w, c.h, c.d, c.opts ?? {}))
   if (glbModel) g.add(fitClone(glbModel, c.w, c.h, c.d, fm.rot ?? 0))
-  const main = getThreeMaterial({ id: c.mat }, c.hq ? 'world' : 'object')
-  const accent = getThreeMaterial({ id: c.mat2 ?? c.mat }, c.hq ? 'world' : 'object')
+  const main = getThreeMaterial({ id: c.mat }, 'world')
+  const accent = getThreeMaterial({ id: c.mat2 ?? c.mat }, 'world')
   geos.forEach((geo, slot) => {
     const m = slot === 'main' ? main : slot === 'accent' ? accent : getFixedMaterial(slot as string)
     g.add(new THREE.Mesh(geo, m))
@@ -109,8 +109,8 @@ export function renderPreview(catalogId: string, size = 480, az = 35, el = 22): 
   scene.add(floor)
   const g = new THREE.Group()
   const geos = mergeBySlot(buildParts(c.model, c.w, c.h, c.d, c.opts ?? {}))
-  const main = getThreeMaterial({ id: c.mat }, c.hq ? 'world' : 'object')
-  const accent = getThreeMaterial({ id: c.mat2 ?? c.mat }, c.hq ? 'world' : 'object')
+  const main = getThreeMaterial({ id: c.mat }, 'world')
+  const accent = getThreeMaterial({ id: c.mat2 ?? c.mat }, 'world')
   let tris = 0
   geos.forEach((geo, slot) => {
     const m = slot === 'main' ? main : slot === 'accent' ? accent : getFixedMaterial(slot as string)

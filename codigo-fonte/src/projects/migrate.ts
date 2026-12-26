@@ -1,5 +1,5 @@
 import type { ProjectDoc } from '../types'
-import { DEFAULT_RENDER } from '../render/presets'
+import { DEFAULT_RENDER, PHOTO_PRESETS } from '../render/presets'
 import { DEFAULT_CALC, DEFAULT_SETTINGS, newDoc } from '../store/defaults'
 
 /** Valida e completa um projeto vindo do disco/importação. Lança erro com mensagem compreensível. */
@@ -29,6 +29,13 @@ export function migrateDoc(raw: unknown): ProjectDoc {
     connections: Array.isArray(r.connections) ? r.connections : undefined,
     views: Array.isArray(r.views) ? r.views : [],
     calc: { ...DEFAULT_CALC, ...obj(r.calc), prices: { ...DEFAULT_CALC.prices, ...obj(obj(r.calc).prices) } } as ProjectDoc['calc'],
+  }
+  // projetos salvos com o padrão antigo de "Fotografia de interiores" passam para o novo (menos estourado)
+  const ph = doc.render?.photo
+  const oldDefaults = [['aces', 0.12, 1.08, 1.04], ['agx', 0.04, 1.2, 1.1]]
+  if (ph && ph.preset === 'interiores' && oldDefaults.some(([tone, temp, contrast, sat]) => ph.tone === tone && ph.temp === temp && ph.contrast === contrast && ph.saturation === sat)) {
+    const p = PHOTO_PRESETS.interiores.p
+    doc.render = { ...doc.render!, photo: { ...ph, tone: p.tone, temp: p.temp, contrast: p.contrast, saturation: p.saturation, vignette: p.vignette, sharpen: p.sharpen } }
   }
   // descarta aberturas órfãs
   for (const [id, o] of Object.entries(doc.openings)) if (!doc.walls[o.wallId]) delete doc.openings[id]

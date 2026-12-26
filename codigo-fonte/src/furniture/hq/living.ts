@@ -221,7 +221,7 @@ const artFrame: Builder = (w, h) => {
   wave.moveTo(-w * 0.38, 0)
   for (let i = 0; i <= 20; i++) wave.lineTo(-w * 0.38 + (i / 20) * w * 0.76, Math.sin((i / 20) * Math.PI * 4) * h * 0.04 + h * 0.08)
   for (let i = 20; i >= 0; i--) wave.lineTo(-w * 0.38 + (i / 20) * w * 0.76, Math.sin((i / 20) * Math.PI * 4) * h * 0.04 + h * 0.015)
-  m.prof('dark', wave, 0.008, 0, h * 0.1, 0.026)
+  m.prof('dark', wave, 0.008, 0, h * 0.1, 0.0278)
   return m.list
 }
 

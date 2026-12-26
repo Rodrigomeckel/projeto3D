@@ -250,6 +250,33 @@ export function moveOpening(id: string, along: number, opts?: { transient?: bool
   )
 }
 
+/** Peitoril máximo para a janela caber sob o topo da parede. */
+export const maxSill = (o: Opening, w: Wall) => Math.max(0, round(w.height - 0.03 - o.height))
+
+/**
+ * Reposiciona uma abertura na parede sem alterar as medidas dela: `offset` = para os lados, `sill` = altura
+ * (somente janelas). Se o trecho lateral estiver ocupado por outra abertura, a posição lateral é mantida.
+ */
+export function positionOpening(id: string, pos: { offset?: number; sill?: number }, opts?: { transient?: boolean; key?: string }) {
+  mut(
+    (d) => {
+      const o = d.openings[id]
+      const w = o && d.walls[o.wallId]
+      if (!o || !w) return d
+      let offset = o.offset
+      let sill = o.sill
+      if (pos.offset !== undefined) {
+        const fit = fitOpening(w, pos.offset, o.width, openingsOfWall(d.openings, w.id), id)
+        if (fit.ok) offset = round(fit.offset)
+      }
+      if (pos.sill !== undefined && o.type === 'window') sill = round(Math.min(maxSill(o, w), Math.max(0, pos.sill)))
+      if (offset === o.offset && sill === o.sill) return d
+      return { ...d, openings: { ...d.openings, [id]: { ...o, offset, sill } } }
+    },
+    { transient: opts?.transient, key: opts?.key },
+  )
+}
+
 // ------------------------------------------------------------------ móveis
 export function addItem(catalogId: string, x: number, z: number, rot = 0): string | null {
   const it = makeItem(catalogId, x, z, isCustom(catalogId) ? CUSTOM[customId(catalogId)] : null)
@@ -536,7 +563,7 @@ export function buildSample(doc: ProjectDoc): ProjectDoc {
   O('win-120', south, 8.2)
   O('win-120', south, 2.9)
   O('win-fixed', north, 2.4)
-  O('win-200', west, 4.9)
+  O('win-120', west, 2.05)
   O('win-casement', north, 8.0)
   O('win-120', east, 1.8)
   O('win-tilt', east, 4.6)
@@ -572,22 +599,24 @@ export function buildSample(doc: ProjectDoc): ProjectDoc {
   I('sofa-l', 3.6, 2.4, -90)
   I('tapete-retangular', 2.7, 2.3, 90)
   I('cafe-redonda', 2.2, 2.3, 0)
-  I('poltrona', 1.9, 0.75, 180)
+  I('poltrona', 1.75, 0.8, 15)
   I('planta-lira', 5.4, 0.55)
   I('luminaria-chao', 4.9, 3.6)
-  I('quadro-largo', 3.0, 0.14, 180)
+  I('quadro-largo', 4.45, 0.115, 0)
   I('pendente', 2.5, 2.3)
   // cozinha
-  I('geladeira', 0.5, 6.45, 90)
+  I('geladeira', 0.46, 6.52, 180)
   I('bancada', 0.4, 4.95, 90, { w: 1.6 })
-  I('pia', 1.55, 6.62, 180, { w: 1.6 })
-  I('cooktop', 2.7, 6.62, 180, { elev: 0.9 })
-  I('armario-aereo', 1.6, 6.8, 180)
-  I('ilha', 3.2, 5.0, 0)
-  I('banqueta', 2.7, 5.9, 180)
-  I('banqueta', 3.7, 5.9, 180)
-  I('pendente', 3.2, 5.0)
-  I('mesa-jantar-4', 4.7, 5.0, 90)
+  I('pia', 1.65, 6.6, 180, { w: 1.6 })
+  I('bancada', 3.45, 6.6, 180, { w: 2.0 })
+  I('cooktop', 3.05, 6.6, 180, { elev: 0.9 })
+  I('coifa', 3.05, 6.65, 180)
+  I('armario-aereo', 3.95, 6.725, 180)
+  I('ilha', 2.9, 4.9, 0)
+  I('banqueta', 2.45, 5.65, 180)
+  I('banqueta', 3.35, 5.65, 180)
+  I('pendente', 2.9, 4.9)
+  I('mesa-jantar-4', 4.95, 5.0, 90)
   // quarto
   I('cama-queen', 7.95, 1.35, 0, { z: 1.25, rot: 0 })
   I('criado-mudo', 6.85, 0.45, 0)
@@ -600,7 +629,7 @@ export function buildSample(doc: ProjectDoc): ProjectDoc {
   I('cadeira-escritorio', 7.1, 5.8, 0)
   I('estante-aberta', 6.5, 4.15, 0)
   // banheiro
-  I('vaso', 9.55, 4.05, 180)
+  I('vaso', 9.55, 4.12, 0)
   I('gabinete', 8.75, 3.95, 0, { z: 4.05 })
   I('espelho-banheiro', 8.75, 3.8, 0)
   I('box', 9.4, 5.0, 0)

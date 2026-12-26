@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { useStore } from '../store/useStore'
-import { deleteSelection, duplicateSelection, rotateSelectionItems } from '../store/actions'
+import { deleteSelection, duplicateSelection, positionOpening, rotateSelectionItems } from '../store/actions'
+import { sceneApi } from '../scene/sceneApi'
+import type { Wall } from '../types'
 import { saveNow } from './useAutosave'
 
 export const SHORTCUTS: Array<[string, string]> = [
@@ -25,6 +27,7 @@ export const SHORTCUTS: Array<[string, string]> = [
   ['Delete', 'Excluir seleção'],
   ['Q / E (com móvel selecionado)', 'Girar 15° (Shift = 90°)'],
   ['Setas', 'Mover seleção em 10 cm (Shift = 1 m)'],
+  ['Setas (janela/porta)', '← → para os lados, ↑ ↓ altura da janela: 5 cm (Shift = 25 cm, Alt = 1 cm)'],
   ['Esc', 'Cancelar / limpar seleção'],
   ['Espaço + arrastar', 'Mover a planta 2D'],
   ['Alt', 'Desativa encaixe e ímã de paredes'],
@@ -38,6 +41,16 @@ export const SHORTCUTS: Array<[string, string]> = [
   ['WASD + mouse', 'Passeio virtual (Shift corre)'],
   ['?', 'Ver atalhos'],
 ]
+
+/** +1 se o sentido da parede (a→b) aponta para a direita na tela, -1 caso contrário. */
+function screenSign(w: Wall | undefined, layout: string): number {
+  if (!w) return 1
+  const cam = sceneApi.camera
+  if (layout === 'plan' || !cam) return Math.abs(w.b.x - w.a.x) > 0.01 ? Math.sign(w.b.x - w.a.x) : Math.sign(w.b.y - w.a.y) || 1
+  cam.updateMatrixWorld()
+  const right = [cam.matrixWorld.elements[0], cam.matrixWorld.elements[2]]
+  return (w.b.x - w.a.x) * right[0] + (w.b.y - w.a.y) * right[1] >= 0 ? 1 : -1
+}
 
 export function useShortcuts() {
   useEffect(() => {
@@ -90,6 +103,15 @@ export function useShortcuts() {
           e.preventDefault()
           deleteSelection()
         }
+        return
+      }
+      // janela/porta selecionada: ← → para os lados, ↑ ↓ sobe e desce (janelas)
+      const op = S.selection.length === 1 ? S.doc.openings[S.selection[0]] : undefined
+      if (k.startsWith('arrow') && op && S.tool === 'select') {
+        e.preventDefault()
+        const step = e.altKey ? 0.01 : e.shiftKey ? 0.25 : 0.05
+        if (k === 'arrowup' || k === 'arrowdown') positionOpening(op.id, { sill: op.sill + (k === 'arrowup' ? step : -step) }, { key: `oy-${op.id}` })
+        else positionOpening(op.id, { offset: op.offset + (k === 'arrowright' ? step : -step) * screenSign(S.doc.walls[op.wallId], S.layout) }, { key: `ox-${op.id}` })
         return
       }
       if (k.startsWith('arrow') && S.selection.length && S.tool === 'select') {

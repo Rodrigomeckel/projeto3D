@@ -113,6 +113,22 @@ const glassFor = (t: string) => {
 }
 
 /** Monta uma cópia "limpa" da cena para o path tracer: só malhas físicas visíveis + luzes pontuais/spot/direcional. */
+/**
+ * O path tracer junta todas as malhas num único buffer e usa o formato de cor da primeira (RGBA).
+ * Malhas com cor RGB (gramado, vegetação) embaralhariam os vértices, então são convertidas aqui.
+ */
+function rgbaColors(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const col = geo.attributes.color
+  if (!col || col.itemSize === 4) return geo
+  const data = new Float32Array(col.count * 4)
+  for (let i = 0; i < col.count; i++) data.set([col.getX(i), col.getY(i), col.getZ(i), 1], i * 4)
+  const out = new THREE.BufferGeometry() // compartilha os demais atributos com a geometria original
+  for (const [name, attr] of Object.entries(geo.attributes)) out.setAttribute(name, attr)
+  out.setIndex(geo.index)
+  out.setAttribute('color', new THREE.BufferAttribute(data, 4))
+  return out
+}
+
 function buildScene(night: number, dir: [number, number, number], sunColor: string, sunI: number) {
   const src = sceneApi.scene!
   src.updateMatrixWorld(true)
@@ -161,6 +177,7 @@ function buildScene(night: number, dir: [number, number, number], sunColor: stri
         if (Array.isArray(m)) m = m[0]
       }
       if (Array.isArray(m)) m = m[0]
+      geo = rgbaColors(geo)
       const c = new THREE.Mesh(geo, m)
       c.matrixAutoUpdate = false
       c.matrix.copy(mesh.matrixWorld)

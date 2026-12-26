@@ -250,7 +250,11 @@ export function Lighting() {
   return (
     <>
       <ambientLight intensity={amb * (usingProbe ? 0.1 : 0.22) * (0.25 + sky.sky * 0.75)} color={sky.night > 0.5 ? '#6e7fb0' : '#f3f6ff'} />
-      <hemisphereLight args={[sky.night > 0.5 ? '#2a3350' : '#cfe3ff', '#6b5c4a', (usingProbe ? 0.12 : 0.35) * (0.3 + sky.sky) * amb]} />
+      <hemisphereLight args={[sky.night > 0.5 ? '#2a3350' : '#cfe3ff', '#8f8478', (usingProbe ? 0.12 : 0.35) * (0.3 + sky.sky) * amb]} />
+      {/* rebote do piso: ilumina o forro e a parte baixa das paredes, como acontece num ambiente real */}
+      <hemisphereLight args={['#000000', '#fff1e0', 0.3 * (0.15 + sky.sky * 0.85) * amb]} />
+      {/* de baixo para cima e sem sombra: só alcança superfícies voltadas para baixo (o forro) */}
+      <directionalLight position={[0, -10, 0]} color="#fff0e0" intensity={0.55 * (0.15 + sky.sky * 0.85) * amb} />
       <directionalLight
         key={res}
         position={[c.cx + dx * dist, Math.max(c.r * 0.2, dy * dist), c.cz + dz * dist]}

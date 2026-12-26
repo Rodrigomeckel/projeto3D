@@ -74,7 +74,8 @@ NOVIDADES DA V4 (renderizacao e apresentacao) - botao "Render" na barra superior
   horarios, sol e ajustes de render fazem parte do projeto.
 LIMITES (modo rapido em tempo real): sem GI real, sem WebGPU, desempenho depende da GPU (Ultra pede GPU dedicada).
 
-MODELOS 3D: moveis (Kenney Furniture Kit), arvores/carros/predios (Kenney e Quaternius), todos CC0.
+MODELOS 3D: moveis, portas, janelas, arvores e plantas sao modelados por codigo no proprio app; texturas
+fotograficas do Poly Haven (CC0).
 
 CUIDADOS
 - Os projetos ficam salvos no navegador (IndexedDB), ligados ao endereco/pasta do arquivo. Abra sempre o index.html do mesmo lugar.
@@ -128,3 +129,28 @@ REFLEXOS REAIS - V6.1
 - Quantidade de espelhos ao mesmo tempo: 2 na edicao (os mais proximos a vista); ate 6 no modo Render conforme a qualidade.
 - Desempenho: o reflexo custa renderizacoes extras. Ele pausa enquanto voce arrasta um objeto. Se ficar lento, desligue em
   Render > Qualidade > "Reflexos em espelhos e pisos polidos" ou use a qualidade Economico.
+
+MOVER JANELAS E PORTAS - V6.2
+- Com a ferramenta Selecionar, arraste a janela no 3D: para os lados e para cima/baixo (portas so para os lados).
+  Passos de 5 cm; segure Ctrl ou Alt para 1 cm. Ha encaixe no centro da parede e alinhamento com as outras aberturas.
+  Esc cancela o arraste; cada arraste e um unico passo de desfazer.
+- Setas do teclado (janela/porta selecionada): 5 cm (Shift = 25 cm, Alt = 1 cm).
+- Painel Propriedades > "Posicao na parede": controles deslizantes, medidas e botoes Centralizar, Topo a 2,10 m,
+  Encostar no teto / no chao.
+- A janela fica na mesma parede e nao sobrepoe outra abertura. Vista quase de cima: move somente para os lados.
+
+REALISMO E CORRECOES - V7
+- Piscar / manchas brancas: a causa eram faces sobrepostas dentro dos modelos; corrigidas em cerca de 30 moveis.
+  Tambem ha suavizacao de bordas (MSAA) nas qualidades Medio, Alto e Ultra.
+- Portas e janelas remodeladas: folha com veios de madeira na vertical, batente, guarnicao, dobradicas e macaneta.
+- Moveis antigos (visual de brinquedo) substituidos por modelos novos, com texturas fotograficas (madeiras, tecidos,
+  couro, pedras, concreto, tijolo).
+- Jardim novo visto pelas janelas: arvores, arbustos, cercas-vivas e grama com folhas individuais, no lugar dos
+  modelos de brinquedo (cerca, casas, carros e predios antigos foram removidos do modo Jardim).
+- Luz e cor recalibradas: menos parede estourada, teto mais claro, luminarias mais suaves de dia, madeiras menos
+  alaranjadas. Marmores Emperador e Verde Alpi redesenhados.
+- Vidro das janelas transparente, sem aspecto leitoso. A grade de desenho nao aparece mais no passeio.
+- DESEMPENHO: o jardim tem muitas folhas. Se o passeio ficar lento, use Render > Qualidade > Economico (menos
+  folhas) ou desligue "Contexto externo (jardim, rua)" nas configuracoes.
+- O projeto de exemplo teve a cozinha e alguns moveis reposicionados. Isso so vale para um exemplo NOVO; seus projetos
+  salvos nao sao alterados.

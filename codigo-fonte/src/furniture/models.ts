@@ -3,10 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { useEffect, useState } from 'react'
 
-// Modelos 3D reais (GLB) embutidos no programa. Todos CC0 / domínio público:
-//  - móveis: Kenney "Furniture Kit" (kenney.nl)
-//  - natureza, carros e prédios: Kenney (Nature/Car/City Kit) e Quaternius
-// Os arquivos ficam em src/assets/models e são embutidos no index.html (funciona sem internet).
+// Carregador de modelos GLB embutidos (arquivos em src/assets/models, incorporados ao index.html).
+// Hoje nenhum é distribuído: móveis e cenário são gerados pelo próprio programa.
 const URLS = import.meta.glob('../assets/models/**/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 
 const BY_KEY: Record<string, string> = {}
@@ -17,53 +15,11 @@ for (const [path, url] of Object.entries(URLS)) {
 
 export const hasModel = (key: string) => key in BY_KEY
 
-/** catálogo → modelo. `rot` corrige a frente do modelo (graus) para que a frente aponte para +Z. */
-export const FURNITURE_MODEL: Record<string, { key: string; rot?: number }> = {
-  'sofa-2': { key: 'furniture/loungeSofa' },
-  'sofa-3': { key: 'furniture/loungeSofa' },
-  'sofa-l': { key: 'furniture/loungeSofaCorner' },
-  poltrona: { key: 'furniture/loungeChairRelax' },
-  'poltrona-verde': { key: 'furniture/loungeChairRelax' },
-  'rack-18': { key: 'furniture/cabinetTelevisionDoors' },
-  'tv-55': { key: 'furniture/televisionModern' },
-  'cafe-redonda': { key: 'furniture/tableRound' },
-  'cafe-retangular': { key: 'furniture/tableCoffee' },
-  'estante-aberta': { key: 'furniture/bookcaseOpen' },
-  'estante-larga': { key: 'furniture/bookcaseClosedWide' },
-  'mesa-jantar-4': { key: 'furniture/table' },
-  'mesa-jantar-6': { key: 'furniture/table' },
-  'mesa-redonda': { key: 'furniture/tableRound' },
-  cadeira: { key: 'furniture/chairModernCushion' },
-  'cama-solteiro': { key: 'furniture/bedDouble' },
-  'cama-casal': { key: 'furniture/bedDouble' },
-  'cama-queen': { key: 'furniture/bedDouble' },
-  'cama-king': { key: 'furniture/bedDouble' },
-  'criado-mudo': { key: 'furniture/cabinetBedDrawerTable' },
-  escrivaninha: { key: 'furniture/desk' },
-  'cadeira-escritorio': { key: 'furniture/chairDesk' },
-  geladeira: { key: 'furniture/kitchenFridgeBuiltIn' },
-  fogao: { key: 'furniture/kitchenStove' },
-  coifa: { key: 'furniture/hoodModern' },
-  'armario-base': { key: 'furniture/kitchenCabinet' },
-  pia: { key: 'furniture/kitchenSink' },
-  vaso: { key: 'furniture/toilet' },
-  gabinete: { key: 'furniture/bathroomSink' },
-  box: { key: 'furniture/shower' },
-  'espelho-banheiro': { key: 'furniture/bathroomMirror' },
-  'luminaria-chao': { key: 'furniture/lampRoundFloor' },
-  abajur: { key: 'furniture/lampRoundTable' },
-  'planta-lira': { key: 'furniture/pottedPlant' },
-  'planta-palmeira': { key: 'furniture/pottedPlant' },
-  'planta-pequena': { key: 'furniture/plantSmall1' },
-  'tapete-retangular': { key: 'furniture/rugRectangle' },
-  'tapete-redondo': { key: 'furniture/rugRound' },
-  livros: { key: 'furniture/books' },
-  cafeteira: { key: 'furniture/kitchenCoffeeMachine' },
-  monitor: { key: 'furniture/computerScreen' },
-  'caixa-som': { key: 'furniture/speaker' },
-  radio: { key: 'furniture/radio' },
-  'mesa-lateral': { key: 'furniture/lampSquareTable' },
-}
+/**
+ * catálogo → arquivo GLB. Vazio: todos os móveis são modelados pelo próprio programa
+ * (os modelos Kenney antigos tinham aparência de brinquedo e foram removidos).
+ */
+export const FURNITURE_MODEL: Record<string, { key: string; rot?: number }> = {}
 
 const loader = new GLTFLoader()
 loader.setMeshoptDecoder(MeshoptDecoder)
@@ -232,9 +188,4 @@ export function useModelsVersion(): number {
     }
   }, [])
   return v
-}
-
-export function preloadFurniture() {
-  const keys = new Set(Object.values(FURNITURE_MODEL).map((x) => x.key))
-  keys.forEach((k) => loadModel(k).catch(() => undefined))
 }

@@ -225,7 +225,7 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
             <Slider label="Intensidade do sol" min={0} max={2} step={0.05} value={s.sunIntensity} onChange={(v) => updateSettings({ sunIntensity: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
             <Slider label="Luz ambiente" min={0} max={1.5} step={0.05} value={s.ambient} onChange={(v) => updateSettings({ ambient: v })} fmt={(v) => `${Math.round(v * 100)}%`} />
             <Slider label="Exposição" min={0.4} max={2} step={0.05} value={s.exposure} onChange={(v) => updateSettings({ exposure: v })} fmt={(v) => v.toFixed(2)} />
-            <Toggle label="Contexto externo (gramado, rua, prédios)" checked={s.buildingContext} onChange={(v) => updateSettings({ buildingContext: v })} />
+            <Toggle label="Contexto externo (gramado, jardim, rua)" checked={s.buildingContext} onChange={(v) => updateSettings({ buildingContext: v })} />
           </Section>
           <Section title="Dados">
             <p className="text-[12px] leading-relaxed text-[var(--muted)]">Os projetos são salvos automaticamente no seu navegador (IndexedDB). Limpar os dados do site apaga os projetos — por isso, exporte um JSON de vez em quando.</p>

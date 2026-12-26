@@ -184,7 +184,11 @@ export function drawRattan(ctx: Ctx, pal: string[], r: Rnd, S: number) {
   }
 }
 
+/** Canelado: os frisos correm ao longo de u (como o veio), então grain 'y' os deixa em pé. */
 export function drawFluted(ctx: Ctx, pal: string[], r: Rnd, S: number) {
+  ctx.save()
+  ctx.translate(0, S)
+  ctx.rotate(-Math.PI / 2)
   const n = 24
   const w = S / n
   ctx.fillStyle = pal[0]
@@ -209,6 +213,7 @@ export function drawFluted(ctx: Ctx, pal: string[], r: Rnd, S: number) {
     ctx.stroke()
   }
   ctx.globalAlpha = 1
+  ctx.restore()
 }
 
 /** Lâmina de madeira contínua (sem juntas): faixas de veio com "catedrais" suaves. */

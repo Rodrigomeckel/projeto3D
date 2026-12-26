@@ -35,7 +35,7 @@ const wardrobeSlide: Builder = (w, h, d, o) => {
   const m = new M()
   const n = Math.max(2, Math.round(w / 0.95))
   const pw = w / n + 0.05
-  m.box('dark', w, h, d - 0.08, 0, 0, -0.04)
+  m.box('dark', w - 0.004, h - 0.004, d - 0.084, 0, 0.002, -0.04)
   // interior visível: prateleiras e cabideiro
   m.box('main', w - 0.04, 0.02, d - 0.1, 0, h * 0.55, -0.04)
   m.cyl('inox', 0.012, 0.012, w - 0.08, 0, h * 0.5, -0.04, { rot: [0, 0, Math.PI / 2] })
@@ -59,9 +59,9 @@ const closetOpen: Builder = (w, h, d, o) => {
   const m = new M()
   const r = prng(7)
   const t = 0.025
-  m.box('accent', w, h, 0.02, 0, 0, -d / 2 + 0.01)
+  m.box('accent', w - 2 * t, h - t, 0.02, 0, 0, -d / 2 + 0.01)
   for (const s of [-1, 1]) m.box('main', t, h, d, s * (w / 2 - t / 2), 0, 0, { r: 0.003 })
-  m.box('main', w, t, d, 0, h - t, 0, { r: 0.003 })
+  m.box('main', w - 0.002, t, d - 0.002, 0, h - t, 0, { r: 0.003 })
   m.box('dark', w - 0.05, 0.08, d - 0.07, 0, 0, 0)
   // módulos: cabideiro duplo | gaveteiro central | cabideiro longo
   const cx = w * 0.34
@@ -93,7 +93,7 @@ const closetOpen: Builder = (w, h, d, o) => {
   const gh = h * 0.42
   m.box('main', colW, gh, d - 0.06, gx, 0.08, 0.0, { r: 0.004 })
   const nd = 5
-  for (let i = 0; i < nd; i++) door(m, 'accent', gx, 0.08 + (gh / nd) * i, d / 2 - T - 0.03, colW, gh / nd, 't')
+  for (let i = 0; i < nd; i++) door(m, 'accent', gx, 0.08 + (gh / nd) * i, d / 2 - 0.03, colW, gh / nd, 't')
   m.box('accent', colW + 0.02, 0.03, d - 0.02, gx, 0.08 + gh, 0.0, { r: 0.008 })
   for (let i = 0; i < 3; i++) m.box('bedding', 0.28, 0.06, 0.22, gx - 0.3 + i * 0.3, 0.08 + gh + 0.03, 0.0, { r: 0.02 })
   // prateleiras e caixas no módulo central alto
@@ -127,7 +127,7 @@ const tvPanelFull: Builder = (w, h, d, o) => {
   m.box('accent', pw + 0.5, rackH, d - 0.05, 0, rackY, 0.0, { r: 0.008 })
   const nd = 3
   const rw = (pw + 0.5) / nd
-  for (let i = 0; i < nd; i++) door(m, i === 1 ? 'main' : 'accent', -(pw + 0.5) / 2 + rw * (i + 0.5), rackY, d / 2 - T - 0.025, rw, rackH, 't')
+  for (let i = 0; i < nd; i++) door(m, i === 1 ? 'main' : 'accent', -(pw + 0.5) / 2 + rw * (i + 0.5), rackY, d / 2 - 0.025, rw, rackH, 't')
   m.box('light', pw + 0.3, 0.012, 0.012, 0, rackY - 0.014, 0.0)
   // módulos laterais com nichos
   const sideW = (w - pw - 0.0) / 2
@@ -138,7 +138,7 @@ const tvPanelFull: Builder = (w, h, d, o) => {
     m.box('accent', t, h - 0.3, d - 0.05, s * (w / 2 - 0.015), 0.15, 0.0)
     const levels = [0.15, 0.62, 1.1, 1.6, 2.1].filter((y) => y < h - 0.25)
     levels.forEach((y, li) => {
-      m.box('accent', sideW - 0.02, t, d - 0.05, x0, y, 0.0)
+      m.box('accent', sideW - 0.06, t, d - 0.05, x0, y, 0.0)
       m.box('light', sideW - 0.1, 0.006, 0.012, x0, y - 0.008, d / 2 - 0.05)
       const base = y + t
       const pick = (li + (s > 0 ? 1 : 0)) % 3
@@ -164,17 +164,17 @@ const bookWall: Builder = (w, h, d, o) => {
   const { n: nc, w: cw } = split(w, 0.55)
   const rows = Math.max(3, Math.round(h / 0.38))
   const rh = (h - 0.1) / rows
-  m.box('dark', w, h, 0.012, 0, 0, -d / 2 + 0.006)
+  m.box('dark', w - 0.004, h - 0.004, 0.012, 0, 0.002, -d / 2 + 0.008)
   m.box('dark', w - 0.04, 0.08, d - 0.06, 0, 0, 0)
   for (let c = 0; c <= nc; c++) m.box('main', t, h - 0.08, d, -w / 2 + c * cw + (c === 0 ? t / 2 : c === nc ? -t / 2 : 0), 0.08, 0.0, { r: 0.003, grain: 'y' })
-  for (let rr = 0; rr <= rows; rr++) m.box('main', w, t, d, 0, 0.08 + rr * rh - (rr === rows ? t : 0), 0.0, { r: 0.003 })
+  for (let rr = 0; rr <= rows; rr++) m.box('main', w - 0.002, t, d - 0.002, 0, 0.08 + rr * rh - (rr === rows ? t : 0), 0.0, { r: 0.003 })
   const rand = prng(5)
   for (let rr = 0; rr < rows; rr++) for (let c = 0; c < nc; c++) {
     const x0 = -w / 2 + c * cw + t
     const y0 = 0.08 + rr * rh + t
     const k = Math.floor(rand() * 7)
     if (o.doors && (rr < 2) && c % 2 === 0) {
-      door(m, 'accent', x0 + cw / 2 - t / 2, y0 - t, d / 2 - T, cw - 0.0, rh, 't')
+      door(m, 'accent', x0 + cw / 2 - t / 2, y0 - t, d / 2 - T + 0.003, cw - 0.0, rh, 't')
       continue
     }
     m.box('light', cw - 0.08, 0.005, 0.01, x0 + cw / 2 - t / 2, y0 + rh - t - 0.016, d / 2 - 0.04)
@@ -252,9 +252,9 @@ const shoeCab: Builder = (w, h, d) => {
 const barUnit: Builder = (w, h, d) => {
   const m = new M()
   const r = prng(3)
-  m.box('dark', w, h, 0.02, 0, 0, -d / 2 + 0.01)
+  m.box('dark', w - 0.004, h - 0.004, 0.02, 0, 0.002, -d / 2 + 0.011)
   const baseH = 0.85
-  m.box('main', w, baseH, d, 0, 0.06, 0, { r: 0.004 })
+  m.box('main', w, baseH, d - T - 0.001, 0, 0.06, -(T + 0.001) / 2, { r: 0.004 })
   m.box('dark', w - 0.06, 0.06, d - 0.06, 0, 0, 0)
   const nd = Math.max(2, Math.round(w / 0.55))
   for (let i = 0; i < nd; i++) door(m, 'accent', -w / 2 + (w / nd) * (i + 0.5), 0.06, d / 2 - T, w / nd, baseH, i % 2 ? 'l' : 'r')
@@ -302,7 +302,7 @@ const laundryUnit: Builder = (w, h, d) => {
   const x0 = -w / 2 + 2 * (cw + 0.02) + 0.02
   const rw = w + w / 2 - x0 - w / 2 + 0.0
   const cabW = w / 2 - x0
-  m.box('main', cabW, baseH, d, x0 + cabW / 2, 0.0, 0.0, { r: 0.004 })
+  m.box('main', cabW, baseH, d - T - 0.001, x0 + cabW / 2, 0.0, -(T + 0.001) / 2, { r: 0.004 })
   const nd = Math.max(1, Math.round(cabW / 0.5))
   for (let i = 0; i < nd; i++) door(m, 'main', x0 + (cabW / nd) * (i + 0.5), 0.02, d / 2 - T, cabW / nd, baseH - 0.02, 'l')
   m.box('accent', w + 0.02, 0.03, d + 0.015, 0, 0.88 + 0.0, 0.0, { r: 0.01 })

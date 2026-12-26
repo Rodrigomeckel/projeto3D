@@ -1,8 +1,9 @@
+import { Html } from '@react-three/drei'
 import { memo, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { useStore, isCeilingVisible } from '../store/useStore'
 import type { Opening, Room, Wall } from '../types'
-import { computeExtensions, DEG, roomFloorRect, wallAngle, openingsOfWall } from '../utils/geometry'
+import { computeExtensions, DEG, roomFloorRect, wallAngle, openingsOfWall, wallLength } from '../utils/geometry'
 import { offsetPoly, orient, roomFloorPoly } from '../utils/poly'
 import { buildBaseboardGeometry, buildWallGeometry } from '../walls/wallGeometry'
 import { getFixedMaterial, getThreeMaterial } from '../materials/textures'
@@ -23,7 +24,7 @@ const WallMesh = memo(function WallMesh({ wall, ext, openings, selected, baseboa
   useDispose(bb)
   const mats = useMemo(() => {
     const top = getThreeMaterial({ id: 'paint-white' })
-    return [getThreeMaterial(wall.matA), getThreeMaterial(wall.matB), top]
+    return [getThreeMaterial(wall.matA, 'world', { wall: true }), getThreeMaterial(wall.matB, 'world', { wall: true }), top]
   }, [wall.matA, wall.matB])
   const bbMat = useMemo(() => new THREE.MeshStandardMaterial({ color: bbColor, roughness: 0.6 }), [bbColor])
   useEffect(() => () => bbMat.dispose(), [bbMat])
@@ -61,8 +62,8 @@ const RoomMesh = memo(function RoomMesh({ room, walls, showCeiling, selected, sl
   const d = r.y1 - r.y0
   const cx = (r.x0 + r.x1) / 2
   const cz = (r.y0 + r.y1) / 2
-  const floorMat = useMemo(() => getThreeMaterial(room.floor), [room.floor])
-  const ceilMat = useMemo(() => getThreeMaterial(room.ceiling), [room.ceiling])
+  const floorMat = useMemo(() => getThreeMaterial(room.floor, 'world', { floor: true }), [room.floor])
+  const ceilMat = useMemo(() => getThreeMaterial(room.ceiling, 'world', { wall: true }), [room.ceiling])
   const geo = useMemo(() => {
     const g = new THREE.PlaneGeometry(w, d)
     g.rotateX(-Math.PI / 2)
@@ -105,8 +106,8 @@ function polyShape(pts: Array<{ x: number; y: number }>) {
 }
 
 const PolyRoomMesh = memo(function PolyRoomMesh({ room, walls, showCeiling, selected }: { room: Room; walls: Wall[]; showCeiling: boolean; selected: boolean }) {
-  const floorMat = useMemo(() => getThreeMaterial(room.floor), [room.floor])
-  const ceilMat = useMemo(() => getThreeMaterial(room.ceiling), [room.ceiling])
+  const floorMat = useMemo(() => getThreeMaterial(room.floor, 'world', { floor: true }), [room.floor])
+  const ceilMat = useMemo(() => getThreeMaterial(room.ceiling, 'world', { wall: true }), [room.ceiling])
   const poly = useMemo(() => roomFloorPoly(room, walls), [room, walls])
   const geo = useMemo(() => {
     const g = new THREE.ShapeGeometry(polyShape(poly.map((p) => ({ x: p.x, y: -p.y }))))
@@ -176,6 +177,14 @@ export function Architecture() {
                 <boxGeometry args={[o.width + 0.04, o.height + 0.04, w.thickness + 0.04]} />
                 <meshBasicMaterial color={SEL} transparent opacity={0.3} depthWrite={false} />
               </mesh>
+              {(mode === 'edit' || mode === 'maquete' || mode === 'cut') && (
+                <Html center position={[o.offset - wallLength(w) / 2, (o.type === 'door' ? 0 : o.sill) + o.height + 0.22, 0]} style={{ pointerEvents: 'none' }} zIndexRange={[20, 0]}>
+                  <div className="whitespace-nowrap rounded bg-black/75 px-2 py-0.5 text-[11px] text-white" data-testid="opening-label">
+                    ← {Math.round((o.offset - o.width / 2) * 100)} cm · {Math.round((wallLength(w) - o.offset - o.width / 2) * 100)} cm →
+                    {o.type === 'window' && <> · chão {Math.round(o.sill * 100)} cm</>}
+                  </div>
+                </Html>
+              )}
             </group>
           )
         })}
@@ -210,7 +219,7 @@ function Slab() {
     return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
   }, [doc.walls, geos.length])
   if (!doc.settings.floorSlab) return null
-  const mat = getFixedMaterial('wood')
+  const mat = getFixedMaterial('slab')
   return (
     <group>
       {geos.map((g, i) => (

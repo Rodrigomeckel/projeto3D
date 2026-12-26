@@ -290,7 +290,7 @@ export function LightTab() {
         <div className="space-y-2">
           <Field label="Cenário">
             <select className="select" data-testid="outdoor" value={r.outdoor} onChange={(e) => updateRender({ outdoor: e.target.value as typeof r.outdoor })}>
-              <option value="garden">Jardim, rua e vizinhança</option>
+              <option value="garden">Jardim e rua</option>
               <option value="city">Cidade (edifícios)</option>
               <option value="open">Campo aberto / horizonte</option>
               <option value="none">Somente céu</option>

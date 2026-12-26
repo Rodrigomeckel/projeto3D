@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useStore } from '../store/useStore'
 import { useQuality, useRenderSettings } from './hooks'
 import { Pipeline, type PipelineOpts } from './pipeline'
+import { BASE_EXPOSURE } from './presets'
 import { focalToFov, useRenderUI, VariantCtx } from './ui'
 import { sceneApi } from '../scene/sceneApi'
 
@@ -59,7 +60,7 @@ function CameraOptics({ active }: { active: boolean }) {
   const camEv = useRenderUI((s) => s.camEv)
   const applied = useRef(0)
   useEffect(() => {
-    gl.toneMappingExposure = active ? exposure * Math.pow(2, r.photo.ev + camEv) : exposure
+    gl.toneMappingExposure = active ? exposure * BASE_EXPOSURE * Math.pow(2, r.photo.ev + camEv) : exposure * BASE_EXPOSURE
   }, [gl, exposure, active, r.photo.ev, camEv])
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera

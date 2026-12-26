@@ -1,9 +1,10 @@
 import type { ThreeEvent } from '@react-three/fiber'
+import * as THREE from 'three'
 import type { EntityKind } from '../types'
-import { applyMaterial, addItem, deleteEntities, moveEntities, placeOpening } from '../store/actions'
+import { applyMaterial, addItem, deleteEntities, moveEntities, placeOpening, positionOpening } from '../store/actions'
 import { entityKind, useStore } from '../store/useStore'
 import { closestOnSegment, round, snapTo, wallLength } from '../utils/geometry'
-import { screenToPlane } from './sceneApi'
+import { sceneApi, screenToPlane } from './sceneApi'
 import { CATALOG_BY_ID } from '../furniture/catalog'
 import { makeItem } from '../store/defaults'
 import { snapItemPosition } from '../utils/placement'
@@ -241,6 +242,102 @@ export function cancelDrag() {
 
 function onCancel() {
   cancelDrag()
+}
+
+// ---------------------------------------------------------------- arraste de janelas e portas na cena 3D
+// Para os lados (ao longo da parede) e, nas janelas, para cima/baixo (peitoril).
+let openingDrag: null | { stop: (cancel: boolean) => void } = null
+
+export function beginOpeningDrag(id: string, e: ThreeEvent<PointerEvent>) {
+  const s = S()
+  openingDrag?.stop(true)
+  const o = s.doc.openings[id]
+  const w = o && s.doc.walls[o.wallId]
+  const { camera, gl } = sceneApi
+  if (!o || !w || !camera || !gl) return
+  const L = wallLength(w)
+  const dir = new THREE.Vector3((w.b.x - w.a.x) / L, 0, (w.b.y - w.a.y) / L)
+  const normal = new THREE.Vector3(-dir.z, 0, dir.x)
+  const ray = new THREE.Raycaster()
+  const cast = (x: number, y: number) => {
+    const r = gl.domElement.getBoundingClientRect()
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera)
+    return ray.ray
+  }
+  // visto quase de cima, o plano vertical da parede fica instável: aí só move para os lados
+  const flat = Math.abs(cast(e.clientX, e.clientY).direction.dot(normal)) < 0.25
+  const plane = flat
+    ? new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), e.point)
+    : new THREE.Plane().setFromNormalAndCoplanarPoint(normal, e.point)
+  const read = (x: number, y: number) => {
+    const hit = cast(x, y).intersectPlane(plane, new THREE.Vector3())
+    return hit ? { u: (hit.x - w.a.x) * dir.x + (hit.z - w.a.y) * dir.z, v: hit.y } : null
+  }
+  const start = read(e.clientX, e.clientY)
+  if (!start) return
+  const du = start.u - o.offset
+  const dv = start.v - o.sill
+  const px = e.clientX
+  const py = e.clientY
+  let moved = false
+  // alturas "de ímã": topo alinhado com as portas e com as outras janelas
+  const tops = Object.values(s.doc.openings).filter((x) => x.id !== id).map((x) => (x.type === 'door' ? 0 : x.sill) + x.height)
+  const sills = Object.values(s.doc.openings).filter((x) => x.id !== id && x.type === 'window').map((x) => x.sill)
+
+  const move = (ev: PointerEvent) => {
+    if (ev.buttons === 0) return stop(false)
+    if (!moved) {
+      if (Math.hypot(ev.clientX - px, ev.clientY - py) < 4) return
+      moved = true
+      S().checkpoint()
+    }
+    const p = read(ev.clientX, ev.clientY)
+    if (!p) return
+    const fine = ev.altKey || ev.ctrlKey || ev.metaKey
+    const step = fine ? 0.01 : 0.05
+    let offset = Math.round((p.u - du) / step) * step
+    let sill = Math.round((p.v - dv) / step) * step
+    if (!fine) {
+      if (Math.abs(offset - L / 2) < 0.08) offset = L / 2
+      const t = tops.find((h) => Math.abs(sill + o.height - h) < 0.06)
+      const b = sills.find((h) => Math.abs(sill - h) < 0.06)
+      if (b !== undefined) sill = b
+      else if (t !== undefined) sill = t - o.height
+    }
+    positionOpening(id, { offset, sill: flat ? undefined : sill }, { transient: true })
+  }
+  const up = () => stop(false)
+  const cancel = () => stop(true)
+  const key = (ev: KeyboardEvent) => {
+    if (ev.key !== 'Escape') return
+    ev.preventDefault()
+    ev.stopPropagation()
+    stop(true)
+  }
+  const stop = (abort: boolean) => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', cancel)
+    window.removeEventListener('blur', cancel)
+    window.removeEventListener('keydown', key, true)
+    openingDrag = null
+    if (moved) {
+      if (abort) positionOpening(id, { offset: o.offset, sill: o.sill }, { transient: true })
+      S().endGesture()
+      if (abort) {
+        const st = S()
+        if (st.past.length) st.set({ past: st.past.slice(0, -1) })
+      }
+    }
+    S().set({ dragging: false })
+  }
+  openingDrag = { stop }
+  s.set({ dragging: true })
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', cancel)
+  window.addEventListener('blur', cancel)
+  window.addEventListener('keydown', key, true)
 }
 
 export { snapTo, wallLength }

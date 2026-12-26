@@ -2,7 +2,7 @@ import { Copy, Trash2, RotateCw, Eye, Camera } from 'lucide-react'
 import { useStore, entityKind } from '../store/useStore'
 import { Field, MaterialSelect, Num, Row, Section, Slider, Toggle } from './ui'
 import {
-  deleteSelection, duplicateSelection, resizeRoom, rotateSelectionItems, setWallLength, setWallThicknessKind, updateItem, updateOpening, updateRoom, updateWall, moveWallEndpoint, saveView, deleteView, updateSettings, applyMaterial,
+  deleteSelection, duplicateSelection, resizeRoom, rotateSelectionItems, setWallLength, setWallThicknessKind, updateItem, updateOpening, positionOpening, maxSill, updateRoom, updateWall, moveWallEndpoint, saveView, deleteView, updateSettings, applyMaterial,
 } from '../store/actions'
 import { CATALOG_BY_ID, OPENING_STYLE_BY_ID } from '../furniture/catalog'
 import { ROOM_TYPES, WALL_KIND_LABEL } from '../store/defaults'
@@ -72,7 +72,7 @@ function ProjectInfo() {
       </Section>
       <Section title="Visualização">
         <Toggle label="Mostrar cotas na planta" checked={useStore.getState().showDims} onChange={(v) => set({ showDims: v })} />
-        <Toggle label="Contexto externo (prédios, rua)" checked={doc.settings.buildingContext} onChange={(v) => updateSettings({ buildingContext: v })} />
+        <Toggle label="Contexto externo (jardim, rua)" checked={doc.settings.buildingContext} onChange={(v) => updateSettings({ buildingContext: v })} />
         <div className="grid grid-cols-2 gap-1.5 pt-1">
           <button className="btn justify-center" onClick={() => sendCamera('facade')}>
             Fachada
@@ -253,22 +253,49 @@ function OpeningForm({ o }: { o?: Opening }) {
           <Field label="Altura">
             <Num value={o.height} scale={100} step={5} min={30} max={Math.max(50, (wall?.height ?? 270) * 100 - o.sill * 100 - 5)} decimals={0} suffix="cm" onChange={(v) => updateOpening(o.id, { height: v })} />
           </Field>
-          {!isDoor && (
-            <Field label="Peitoril">
-              <Num value={o.sill} scale={100} step={5} min={0} max={250} decimals={0} suffix="cm" onChange={(v) => updateOpening(o.id, { sill: v })} />
-            </Field>
-          )}
-          <Field label="Distância até o início da parede">
-            <Num value={o.offset - o.width / 2} scale={100} step={5} decimals={0} suffix="cm" onChange={(v) => updateOpening(o.id, { offset: v + o.width / 2 })} />
-          </Field>
-          <Field label="Distância até o fim da parede">
-            <div className="input !bg-transparent text-right text-white/70">{fmtLen(Math.max(0, (wall ? wallLength(wall) : 0) - o.offset - o.width / 2))}</div>
-          </Field>
           <Field label="Espessura da folha/batente">
             <Num value={o.leaf ?? 0.04} scale={100} step={0.5} min={1} max={15} decimals={1} suffix="cm" onChange={(v) => updateOpening(o.id, { leaf: v })} />
           </Field>
         </Row>
       </Section>
+      {wall && (
+        <Section title="Posição na parede">
+          <p className="mb-2 text-[11px] text-[var(--muted)]">
+            Arraste a {isDoor ? 'porta' : 'janela'} no 3D, use as setas do teclado ou os controles abaixo.
+          </p>
+          <Slider
+            label={`Para os lados (início ${Math.round((o.offset - o.width / 2) * 100)} cm · fim ${Math.round((wallLength(wall) - o.offset - o.width / 2) * 100)} cm)`}
+            min={Math.round((o.width / 2 + 0.05) * 100) / 100}
+            max={Math.round((wallLength(wall) - o.width / 2 - 0.05) * 100) / 100}
+            step={0.01}
+            value={o.offset}
+            fmt={(v) => `${Math.round((v - o.width / 2) * 100)} cm`}
+            onChange={(v) => positionOpening(o.id, { offset: v }, { key: `ox-${o.id}` })}
+          />
+          {!isDoor && (
+            <>
+              <Slider label={`Para cima / para baixo (peitoril ${Math.round(o.sill * 100)} cm)`} min={0} max={maxSill(o, wall)} step={0.01} value={o.sill} onChange={(v) => positionOpening(o.id, { sill: v }, { key: `oy-${o.id}` })} fmt={(v) => `${Math.round(v * 100)} cm`} />
+            </>
+          )}
+          <Row>
+            {!isDoor && (
+              <Field label="Peitoril (altura do chão)">
+                <Num value={o.sill} scale={100} step={5} min={0} max={Math.round(maxSill(o, wall) * 100)} decimals={0} suffix="cm" onChange={(v) => positionOpening(o.id, { sill: v })} />
+              </Field>
+            )}
+            <Field label="Distância até o início">
+              <Num value={o.offset - o.width / 2} scale={100} step={5} decimals={0} suffix="cm" onChange={(v) => positionOpening(o.id, { offset: v + o.width / 2 })} />
+            </Field>
+          </Row>
+          <div className="mt-2 grid grid-cols-2 gap-1">
+            <button className="btn justify-center" data-testid="op-center" onClick={() => positionOpening(o.id, { offset: wallLength(wall) / 2 })}>Centralizar</button>
+            {!isDoor && <button className="btn justify-center" data-testid="op-top" onClick={() => positionOpening(o.id, { sill: 2.1 - o.height })}>Topo a 2,10 m</button>}
+            {!isDoor && <button className="btn justify-center" onClick={() => positionOpening(o.id, { sill: maxSill(o, wall) })}>Encostar no teto</button>}
+            {!isDoor && <button className="btn justify-center" onClick={() => positionOpening(o.id, { sill: 0 })}>Encostar no chão</button>}
+          </div>
+          {!isDoor && maxSill(o, wall) < 0.01 && <p className="mt-1 text-[11px] text-[var(--muted)]">A janela ocupa toda a altura da parede: reduza a altura para poder subir ou descer.</p>}
+        </Section>
+      )}
       {swings && (
         <Section title="Abertura">
           <Row>

@@ -21,17 +21,52 @@ export interface O {
 
 const AX = { x: 0, y: 1, z: 2 }
 
+/** Eixo mais longo da peça: numa marcenaria real o veio acompanha o comprimento. */
+function autoGrain(g: THREE.BufferGeometry): 'x' | 'y' | 'z' {
+  g.computeBoundingBox()
+  const s = g.boundingBox!.getSize(new THREE.Vector3())
+  if (s.y > s.x * 1.15 && s.y >= s.z) return 'y'
+  if (s.z > s.x * 1.15 && s.z > s.y) return 'z'
+  return 'x'
+}
+
+/** UV em metros "enrolado" para cilindros e peças torneadas (usa o ângulo da própria malha). */
+function wrapUV(g: THREE.BufferGeometry, radius: number, o: O) {
+  const pos = g.attributes.position as THREE.BufferAttribute
+  const nor = g.attributes.normal as THREE.BufferAttribute
+  const old = g.attributes.uv as THREE.BufferAttribute
+  const uv = new Float32Array(pos.count * 2)
+  const s = o.s ?? 1
+  const around = 2 * Math.PI * Math.max(radius, 0.001)
+  const swap = o.grain === 'y'
+  for (let i = 0; i < pos.count; i++) {
+    let u: number
+    let v: number
+    if (Math.abs(nor.getY(i)) > 0.999) {
+      u = pos.getX(i)
+      v = pos.getZ(i)
+    } else {
+      u = old.getX(i) * around
+      v = pos.getY(i)
+    }
+    uv[i * 2] = (swap ? v : u) * s
+    uv[i * 2 + 1] = (swap ? u : v) * s
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+}
+
 /** Projeta UV em metros por triângulo (eixo dominante da face) e solda vértices idênticos. */
-function project(g0: THREE.BufferGeometry, o: O): THREE.BufferGeometry {
+export function worldUV(g0: THREE.BufferGeometry, o: O = {}): THREE.BufferGeometry {
   for (const k of Object.keys(g0.attributes)) if (k !== 'position' && k !== 'normal') g0.deleteAttribute(k)
   if (!g0.attributes.normal) g0.computeVertexNormals()
+  const grain = o.grain ?? autoGrain(g0)
   const g = g0.index ? g0.toNonIndexed() : g0
   if (g !== g0) g0.dispose()
   const pos = g.attributes.position as THREE.BufferAttribute
   const n = pos.count
   const uv = new Float32Array(n * 2)
   const s = o.s ?? 1
-  const gi = AX[o.grain ?? 'x']
+  const gi = AX[grain]
   const a = new THREE.Vector3()
   const b = new THREE.Vector3()
   const c = new THREE.Vector3()
@@ -134,15 +169,150 @@ export function sectorShape(rIn: number, rOut: number, a0: number, a1: number, c
   return s
 }
 
+/**
+ * Caixa estofada: quinas arredondadas + tampo/base "estufados" (como uma almofada de assento real).
+ * Os segmentos se concentram nas quinas para o raio ficar liso.
+ */
+export function softBoxGeo(w: number, h: number, d: number, r: number, puff = 0, puffBottom = 0, puffSide = 0): THREE.BufferGeometry {
+  const hw = w / 2
+  const hh = h / 2
+  const hd = d / 2
+  r = Math.max(0.001, Math.min(r, hw - 0.001, hh - 0.001, hd - 0.001))
+  const cs = 4
+  const flat = (len: number) => Math.max(2, Math.min(16, Math.round((len - 2 * r) / 0.045)))
+  const fx = flat(w)
+  const fy = Math.max(1, Math.min(6, Math.round((h - 2 * r) / 0.05)))
+  const fz = flat(d)
+  let g: THREE.BufferGeometry = new THREE.BoxGeometry(w, h, d, fx + 2 * cs, fy + 2 * cs, fz + 2 * cs)
+  g.deleteAttribute('uv')
+  g.deleteAttribute('normal')
+  const p = g.attributes.position as THREE.BufferAttribute
+  const remap = (v: number, half: number, nf: number) => {
+    const n = nf + 2 * cs
+    const k = Math.round(((v + half) / (2 * half)) * n)
+    if (k <= cs) return -half + r * (k / cs)
+    if (k >= n - cs) return half - r * ((n - k) / cs)
+    return -half + r + (2 * half - 2 * r) * ((k - cs) / nf)
+  }
+  for (let i = 0; i < p.count; i++) {
+    let x = remap(p.getX(i), hw, fx)
+    let y = remap(p.getY(i), hh, fy)
+    let z = remap(p.getZ(i), hd, fz)
+    const cx = THREE.MathUtils.clamp(x, -hw + r, hw - r)
+    const cy = THREE.MathUtils.clamp(y, -hh + r, hh - r)
+    const cz = THREE.MathUtils.clamp(z, -hd + r, hd - r)
+    let ox = x - cx
+    let oy = y - cy
+    let oz = z - cz
+    const len = Math.hypot(ox, oy, oz)
+    if (len > 1e-9) {
+      ox *= r / len
+      oy *= r / len
+      oz *= r / len
+    }
+    x = cx + ox
+    y = cy + oy
+    z = cz + oz
+    const u = Math.min(1, Math.abs(x) / hw)
+    const v = Math.min(1, Math.abs(y) / hh)
+    const t = Math.min(1, Math.abs(z) / hd)
+    const bu = 1 - u * u * u * u
+    const bv = 1 - v * v * v * v
+    const bt = 1 - t * t * t * t
+    if (y > 0) y += puff * bu * bt * (y / hh)
+    else y += puffBottom * bu * bt * (y / hh)
+    x += Math.sign(x) * puffSide * bv * bt * u
+    z += Math.sign(z) * puffSide * bv * bu * t
+    p.setXYZ(i, x, y, z)
+  }
+  const m = mergeVertices(g, 1e-5)
+  g.dispose()
+  g = m
+  g.computeVertexNormals()
+  return g
+}
+
+/** Pontos de um retângulo arredondado no plano XZ (para vivos/debruns). */
+export function rimPoints(w: number, d: number, r: number, y: number, x = 0, z = 0): V3[] {
+  r = Math.max(0.002, Math.min(r, w / 2 - 0.002, d / 2 - 0.002))
+  const pts: V3[] = []
+  const corners: [number, number, number][] = [
+    [w / 2 - r, d / 2 - r, 0],
+    [-w / 2 + r, d / 2 - r, Math.PI / 2],
+    [-w / 2 + r, -d / 2 + r, Math.PI],
+    [w / 2 - r, -d / 2 + r, Math.PI * 1.5],
+  ]
+  for (let c = 0; c < 4; c++) {
+    const [cx, cz, a0] = corners[c]
+    for (let i = 0; i <= 5; i++) {
+      const a = a0 + (Math.PI / 2) * (i / 5)
+      pts.push([x + cx + Math.cos(a) * r, y, z + cz + Math.sin(a) * r])
+    }
+    // trecho reto até o próximo canto
+    const [nx, nz, na] = corners[(c + 1) % 4]
+    const ax = cx + Math.cos(a0 + Math.PI / 2) * r
+    const az = cz + Math.sin(a0 + Math.PI / 2) * r
+    const bx = nx + Math.cos(na) * r
+    const bz = nz + Math.sin(na) * r
+    const steps = Math.floor(Math.hypot(bx - ax, bz - az) / 0.06)
+    for (let i = 1; i < steps; i++) pts.push([x + ax + ((bx - ax) * i) / steps, y, z + az + ((bz - az) * i) / steps])
+  }
+  return pts
+}
+
 export class M {
   list: Part[] = []
 
   private push(slot: Slot, g: THREE.BufferGeometry, o: O = {}): Part {
-    const part: Part = { g: 'geo', slot, s: [0, 0, 0], p: [0, 0, 0], geo: project(g, o) }
+    const part: Part = { slot, geo: worldUV(g, o) }
     this.list.push(part)
     return part
   }
 
+  /** Geometria que já traz o próprio UV (folhas, telas de quadros...). */
+  raw(slot: Slot, g: THREE.BufferGeometry) {
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k)
+    return this.pushUV(slot, g)
+  }
+  /** Peça cônica entre dois pontos (pernas inclinadas, hastes). */
+  strut(slot: Slot, a: V3, b: V3, ra: number, rb: number = ra, o: O = {}) {
+    const va = new THREE.Vector3(...a)
+    const vb = new THREE.Vector3(...b)
+    const dir = vb.clone().sub(va)
+    const len = dir.length()
+    const g = new THREE.CylinderGeometry(Math.max(rb, 0.0004), Math.max(ra, 0.0004), len, o.seg ?? 18, 1)
+    wrapUV(g, (ra + rb) / 2, { ...o, grain: 'y' })
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()))
+    const mid = va.add(vb).multiplyScalar(0.5)
+    g.translate(mid.x, mid.y, mid.z)
+    return this.pushUV(slot, g)
+  }
+  /**
+   * Almofada em formato de caixa (assento, encosto, colchão). yc = centro.
+   * `welt` desenha o vivo (debrum) costurado nas bordas de cima e de baixo.
+   */
+  cushion(slot: Slot, w: number, h: number, d: number, x = 0, yc = 0, z = 0, o: O & { puff?: number; puffBottom?: number; puffSide?: number; welt?: boolean | Slot; weltR?: number } = {}) {
+    const r = Math.min(o.r ?? 0.045, w / 2 - 0.002, h / 2 - 0.002, d / 2 - 0.002)
+    const g = softBoxGeo(w, h, d, r, o.puff ?? 0.012, o.puffBottom ?? 0, o.puffSide ?? 0.004)
+    const m4 = new THREE.Matrix4()
+    if (o.rot) m4.makeRotationFromEuler(new THREE.Euler(o.rot[0], o.rot[1], o.rot[2], 'YXZ'))
+    m4.setPosition(x, yc, z)
+    g.applyMatrix4(m4)
+    this.push(slot, g, o)
+    if (o.welt) {
+      const ws = typeof o.welt === 'string' ? o.welt : slot
+      const k = r * 0.3
+      for (const sgn of [1, -1]) {
+        const y = sgn * (h / 2 - k)
+        const pts = rimPoints(w - 2 * k + 0.002, d - 2 * k + 0.002, r, y)
+        const curve = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)), true, 'centripetal')
+        const tg = new THREE.TubeGeometry(curve, Math.min(220, Math.max(48, Math.round(curve.getLength() / 0.025))), o.weltR ?? 0.0045, 6, true)
+        tg.applyMatrix4(m4)
+        this.push(ws, tg, o)
+      }
+    }
+  }
   /** Caixa com quinas arredondadas. y = base (com `rot`, y passa a ser o centro). */
   box(slot: Slot, w: number, h: number, d: number, x = 0, y = 0, z = 0, o: O = {}) {
     const r = Math.min(o.r ?? 0.004, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4)
@@ -153,8 +323,9 @@ export class M {
   /** Cilindro/cone. y = base. */
   cyl(slot: Slot, rt: number, rb: number, h: number, x = 0, y = 0, z = 0, o: O = {}) {
     const g = new THREE.CylinderGeometry(Math.max(rt, 0.0004), Math.max(rb, 0.0004), h, o.seg ?? 40, 1)
+    wrapUV(g, (rt + rb) / 2, { ...o, grain: o.grain ?? (h > 2 * Math.max(rt, rb) ? 'y' : 'x') })
     xf(g, x, o.rot ? y : y + h / 2, z, o.rot)
-    return this.push(slot, g, o)
+    return this.pushUV(slot, g)
   }
   /** Elipsoide. yc = centro. */
   sph(slot: Slot, rx: number, ry: number, rz: number, x = 0, yc = 0, z = 0, o: O = {}) {
@@ -167,8 +338,17 @@ export class M {
   lathe(slot: Slot, pts: [number, number][], x = 0, y = 0, z = 0, o: O & { sx?: number; sz?: number } = {}) {
     const g = new THREE.LatheGeometry(pts.map(([r, yy]) => new THREE.Vector2(Math.max(r, 0.0003), yy)), o.seg ?? 56)
     if (o.sx || o.sz) g.scale(o.sx ?? 1, 1, o.sz ?? 1)
+    const radius = pts.reduce((a, p) => Math.max(a, p[0]), 0)
+    wrapUV(g, radius, { ...o, grain: o.grain ?? 'y' })
     xf(g, x, y, z, o.rot)
-    return this.push(slot, g, o)
+    return this.pushUV(slot, g)
+  }
+  /** Geometria que já tem UV em metros. */
+  private pushUV(slot: Slot, g: THREE.BufferGeometry): Part {
+    const geo = g.index ? g : mergeVertices(g, 1e-4)
+    const part: Part = { slot, geo }
+    this.list.push(part)
+    return part
   }
   /** Tubo por pontos absolutos (curva suave). */
   tube(slot: Slot, pts: V3[], radius: number, o: O & { closed?: boolean; caps?: boolean; tension?: number } = {}) {
@@ -272,12 +452,13 @@ export function bookRow(m: M, x0: number, y: number, z: number, width: number, s
   const r = prng(seed)
   const slots = ['dark', 'bedding', 'brass', 'foliage', 'blackmetal', 'white', 'stem'] as const
   let x = x0
+  let k = 0
   while (x < x0 + width - 0.03) {
     const bw = 0.022 + r() * 0.03
     const bh = Math.min(maxH, 0.17 + r() * 0.13)
     if (x + bw > x0 + width) break
     const tilt = r() > 0.93 ? 0.18 : 0
-    m.box(slots[Math.floor(r() * slots.length)], bw, bh, 0.17 + r() * 0.05, x + bw / 2, tilt ? y + bh / 2 : y, z, tilt ? { r: 0.002, rot: [0, 0, -tilt] } : { r: 0.002 })
+    m.box(slots[Math.floor(r() * slots.length)], bw, bh, 0.17 + Math.floor(r() * 5) * 0.01 + (k++ % 2) * 0.003, x + bw / 2, tilt ? y + bh / 2 : y, z, tilt ? { r: 0.002, rot: [0, 0, -tilt] } : { r: 0.002 })
     x += bw + 0.002
   }
   return x
@@ -286,7 +467,7 @@ export function bookRow(m: M, x0: number, y: number, z: number, width: number, s
 /** Avental de mármore sob o tampo (dá espessura visual e abriga a cuba). */
 export function apron(m: M, w: number, d: number, yTop: number, hg: number, t = 0.03) {
   m.box('accent', w, hg, t, 0, yTop - hg, d / 2 - t / 2 + 0.005, { r: 0.004 })
-  for (const s of [-1, 1]) m.box('accent', t, hg, d, s * (w / 2 - t / 2), yTop - hg, 0.005, { r: 0.004 })
+  for (const s of [-1, 1]) m.box('accent', t, hg, d - 2 * t, s * (w / 2 - t / 2), yTop - hg, 0.005, { r: 0.004 })
   m.box('accent', w, hg, t, 0, yTop - hg, -d / 2 + t / 2 + 0.005, { r: 0.004 })
 }
 
@@ -305,9 +486,7 @@ export function blob(rx: number, rz: number, seed = 1, n = 72): THREE.Shape {
 }
 
 /** Folha com dobra, nervura central e bordas onduladas. Base em (0,0,0), cresce em +Y local, curva em -Z. */
-export function leafGeometry(len: number, wid: number, lobes = 7): THREE.BufferGeometry {
-  const nu = 14
-  const nv = 28
+export function leafGeometry(len: number, wid: number, lobes = 7, nu = 8, nv = 16): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(1, 1, nu, nv)
   const p = g.attributes.position as THREE.BufferAttribute
   for (let i = 0; i < p.count; i++) {

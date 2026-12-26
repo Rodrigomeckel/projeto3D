@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { App } from './App'
 import { useStore } from './store/useStore'
+import { preloadPhotos } from './materials/photos'
 
 // Acesso para depuração/testes no console: window.__studio.getState()
 ;(window as unknown as { __studio: typeof useStore }).__studio = useStore
@@ -16,8 +17,11 @@ Promise.all([import('./store/actions'), import('./utils/validate'), import('./ut
 import('./furniture/thumbs').then((t) => ((window as unknown as { __thumbs: unknown }).__thumbs = t))
 import('./furniture/models').then((m) => ((window as unknown as { __models: unknown }).__models = m))
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// as texturas fotográficas são decodificadas antes de montar a tela
+preloadPhotos().then(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})

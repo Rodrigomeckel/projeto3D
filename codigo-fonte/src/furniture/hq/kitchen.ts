@@ -15,7 +15,7 @@ export function faucet(m: M, x: number, y: number, z: number, slot: 'inox' | 'br
 }
 
 /** Cuba retangular de inox em um furo do tampo: paredes finas + fundo + ralo. */
-function basin(m: M, cx: number, topY: number, cz: number, bw: number, bd: number, depth: number, slot: 'inox' | 'accent' = 'inox') {
+export function basin(m: M, cx: number, topY: number, cz: number, bw: number, bd: number, depth: number, slot: 'inox' | 'accent' = 'inox') {
   const t = 0.006
   m.box(slot, bw, t, bd, cx, topY - depth, cz, { r: 0.002 })
   m.box(slot, bw, depth, t, cx, topY - depth, cz - bd / 2 + t / 2, { r: 0.002 })
@@ -26,19 +26,27 @@ function basin(m: M, cx: number, topY: number, cz: number, bw: number, bd: numbe
   m.cyl('inox', 0.026, 0.026, 0.004, cx, topY - depth + t + 0.003, cz, { seg: 24 })
 }
 
-function cooktop(m: M, cx: number, topY: number, cz: number, w = 0.58, d = 0.5) {
-  m.box('dark', w, 0.006, d, cx, topY, cz, { r: 0.003 })
-  const q = [
-    [-0.14, -0.12, 0.085],
-    [0.14, -0.12, 0.065],
-    [-0.14, 0.11, 0.065],
-    [0.14, 0.11, 0.1],
-  ]
-  for (const [dx, dz, r] of q) {
-    m.torus('inox', r, 0.0035, cx + dx * (w / 0.58), topY + 0.008, cz + dz * (d / 0.5), { rot: [Math.PI / 2, 0, 0], seg: 36 })
-    m.torus('inox', r * 0.62, 0.0025, cx + dx * (w / 0.58), topY + 0.007, cz + dz * (d / 0.5), { rot: [Math.PI / 2, 0, 0], seg: 28 })
+/** Cooktop de indução: vidro preto com as zonas impressas em traço fino e painel de toque. */
+export function cooktop(m: M, cx: number, topY: number, cz: number, w = 0.58, d = 0.5) {
+  m.box('screen', w, 0.006, d, cx, topY, cz, { r: 0.003 })
+  const y = topY + 0.0067
+  const ring = (x: number, z: number, r: number, t = 0.0022) => {
+    const g = new THREE.RingGeometry(r - t, r, 72)
+    g.rotateX(-Math.PI / 2)
+    g.translate(x, y, z)
+    m.geo('ink', g)
   }
-  for (let i = 0; i < 4; i++) m.cyl('inox', 0.012, 0.012, 0.012, cx - 0.18 + i * 0.12, topY + 0.001, cz + d / 2 - 0.035, { seg: 16 })
+  const kx = w / 0.58
+  const kz = d / 0.5
+  for (const [dx, dz, r] of [[-0.14, -0.11, 0.082], [0.14, -0.11, 0.064], [-0.14, 0.085, 0.064], [0.14, 0.085, 0.096]]) {
+    const x = cx + dx * kx
+    const z = cz + dz * kz
+    ring(x, z, r * Math.min(kx, kz))
+    m.box('ink', 0.018, 0.0006, 0.002, x, topY + 0.006, z)
+    m.box('ink', 0.002, 0.0006, 0.018, x, topY + 0.006, z)
+  }
+  for (let i = 0; i < 5; i++) m.box('ink', 0.012, 0.0006, i === 0 ? 0.012 : 0.003, cx - 0.1 + i * 0.05, topY + 0.006, cz + d / 2 - 0.03)
+  m.box('display', 0.03, 0.0006, 0.012, cx + 0.17, topY + 0.006, cz + d / 2 - 0.03)
 }
 
 function oven(m: M, x: number, y: number, z: number, w: number, h: number) {
@@ -74,7 +82,9 @@ const kitchenLinear: Builder = (w, h, d, o) => {
   const sinkI = Math.min(1, n - 1)
   const cookI = Math.max(n - 2, sinkI + 1 > n - 1 ? n - 1 : n - 2)
   m.box('dark', runW - 0.04, 0.1, d - 0.06, xc, 0, -0.01)
-  m.box('main', runW, baseH - 0.1, d - T, xc, 0.1, -T / 2, { r: 0.003 })
+  const sinkBW = Math.min(0.7, mw - 0.06)
+  const sinkBD = Math.min(0.4, d - 0.24)
+  carcass(m, rx0, w / 2, baseH, d, rx0 + mw * (sinkI + 0.5), sinkBW + 0.04, 0.24)
   for (let i = 0; i < n; i++) {
     const x = rx0 + mw * (i + 0.5)
     if (i === sinkI) {
@@ -96,11 +106,11 @@ const kitchenLinear: Builder = (w, h, d, o) => {
   const sx = rx0 + mw * (sinkI + 0.5)
   const cx = rx0 + mw * (cookI + 0.5)
   const shape = rrect(runW + 0.02, d + 0.02, 0.004, xc, -0.01)
-  addHole(shape, 0.7, 0.4, 0.02, sx, -0.02 - 0.0)
+  addHole(shape, sinkBW, sinkBD, 0.02, sx, -0.02 - 0.0)
   m.plan('accent', shape, topT, 0, baseH, 0, { bevel: 0.006 })
-  basin(m, sx, baseH + topT - 0.003, 0.02, 0.7, 0.4, 0.2)
+  basin(m, sx, baseH, 0.02, sinkBW, sinkBD, 0.18)
   faucet(m, sx, baseH + topT, -d / 2 + 0.07, 'inox', 0.36, 0.24)
-  cooktop(m, cx, baseH + topT, 0.0)
+  cooktop(m, cx, baseH + topT, 0.0, Math.min(0.58, mw - 0.05), Math.min(0.5, d - 0.14))
   // frontão de mármore e aéreos
   m.box('accent', runW, 0.62, 0.02, xc, baseH + topT, -d / 2 + 0.01, { r: 0.004 })
   const upY = baseH + topT + 0.62
@@ -121,13 +131,45 @@ const kitchenLinear: Builder = (w, h, d, o) => {
   m.box('inox', hoodW, 0.09, 0.5, hx, upY + 0.0, -d / 2 + 0.25, { r: 0.012 })
   m.box('inox', 0.34, h - 0.1 - upY - 0.08, 0.3, hx, upY + 0.09, -d / 2 + 0.15, { r: 0.006 })
   m.box('dark', hoodW - 0.1, 0.006, 0.38, hx, upY - 0.004, -d / 2 + 0.28)
-  // detalhes de bancada
+  // detalhes de bancada: fruteira, tábua de madeira e potes
   const fx = rx0 + mw * 0.5
-  m.lathe('ceramic', [[0, 0], [0.12, 0.0], [0.15, 0.03], [0.17, 0.07], [0.15, 0.075], [0.13, 0.04], [0, 0.02]], fx + 0.15, baseH + topT, -0.1, { seg: 40 })
-  for (const [dx, dz] of [[0, 0], [0.07, 0.04], [-0.06, 0.05], [0.0, -0.07]]) m.sph('brass', 0.037, 0.037, 0.037, fx + 0.15 + dx, baseH + topT + 0.07, -0.1 + dz, { seg: 16 })
-  m.box('main', 0.4, 0.02, 0.26, hx + hoodW / 2 + 0.38, baseH + topT, -0.12, { r: 0.006 })
+  const top = baseH + topT
+  m.lathe('ceramic', [[0, 0.004], [0.07, 0], [0.15, 0.04], [0.172, 0.085], [0.163, 0.087], [0.14, 0.048], [0.06, 0.016], [0, 0.015]], fx - 0.05, top, -0.08, { seg: 56 })
+  const fruits: [number, number, number, 'lemon' | 'apple' | 'tangerine'][] = [[-0.05, 0.02, 0.0, 'apple'], [0.035, 0.022, 0.035, 'tangerine'], [-0.0, 0.02, -0.065, 'lemon'], [-0.105, 0.028, 0.025, 'tangerine'], [-0.045, 0.072, -0.01, 'apple']]
+  for (const [dx, dy, dz, slot] of fruits) {
+    const x = fx - 0.05 + dx
+    const yy = top + 0.03 + dy
+    const z = -0.08 + dz
+    if (slot === 'lemon') m.sph(slot, 0.044, 0.031, 0.031, x, yy, z, { seg: 24, rot: [0, 0.7, 0.15] })
+    else {
+      m.sph(slot, 0.038, 0.035, 0.038, x, yy + 0.003, z, { seg: 24 })
+      m.cyl('woodWalnut', 0.0022, 0.0022, 0.012, x, yy + 0.034, z, { seg: 6 })
+    }
+  }
+  const bx = hx + hoodW / 2 + 0.3
+  if (bx + 0.2 < w / 2) {
+    m.box('woodOak', 0.36, 0.022, 0.25, bx, top, -0.08, { r: 0.008 })
+    m.pillow('woodOak', 0.2, 0.09, 0.11, bx - 0.04, top + 0.064, -0.08, { n: 2.4, flat: 0.2, detail: 8 })
+    m.lathe('glass', [[0, 0], [0.05, 0], [0.052, 0.13], [0.036, 0.145], [0, 0.145]], bx + 0.11, top + 0.022, -0.12, { seg: 28 })
+    m.cyl('woodOak', 0.04, 0.04, 0.022, bx + 0.11, top + 0.167, -0.12, { seg: 28 })
+  }
   void o
   return m.list
+}
+
+/** Corpo dos armários baixos com um vão livre sob a pia (para a cuba não atravessar a marcenaria). */
+export function carcass(m: M, x0: number, x1: number, top: number, d: number, sinkX: number, sinkW: number, depth: number, z = -T / 2) {
+  const d0 = d - T
+  const a = sinkX - sinkW / 2
+  const b = sinkX + sinkW / 2
+  const block = (p: number, q: number) => {
+    if (q - p > 0.004) m.box('main', q - p, top - 0.1, d0, (p + q) / 2, 0.1, z, { r: 0.003 })
+  }
+  block(x0, a)
+  block(b, x1)
+  m.box('main', sinkW, top - 0.1 - depth, d0, sinkX, 0.1, z)
+  m.box('main', sinkW, depth, 0.016, sinkX, top - depth, z - d0 / 2 + 0.008)
+  m.box('main', sinkW, depth, 0.016, sinkX, top - depth, z + d0 / 2 - 0.008)
 }
 
 const counterMarble: Builder = (w, h, d, o) => {
@@ -146,10 +188,14 @@ const counterMarble: Builder = (w, h, d, o) => {
   m.plan('accent', shape, topT, 0, baseH, 0.0, { bevel: 0.008 })
   // cuba esculpida no mesmo mármore: bacia rasa com fundo inclinado
   const depth = 0.17
-  m.box('accent', bw + 0.02, 0.02, 0.4, 0, baseH + topT - depth, 0.0, { r: 0.008 })
-  for (const s of [-1, 1]) m.box('accent', 0.02, depth, 0.4, s * (bw / 2), baseH + topT - depth, 0.0, { r: 0.004 })
-  for (const s of [-1, 1]) m.box('accent', bw, depth, 0.02, 0, baseH + topT - depth, s * 0.195, { r: 0.004 })
-  m.cyl('brass', 0.03, 0.03, 0.004, 0, baseH + topT - depth + 0.02, 0, { seg: 24 })
+  const floorY = baseH + topT - depth
+  const wallH = baseH - floorY - 0.02
+  const inW = bw - 0.016 // vão real do recorte (o chanfro avança 8 mm)
+  const inD = 0.364
+  m.box('accent', inW + 0.05, 0.02, inD + 0.05, 0, floorY, 0.01, { r: 0.008, grain: 'x' })
+  for (const s of [-1, 1]) m.box('accent', 0.02, wallH, inD + 0.04, s * (inW / 2 + 0.01), floorY + 0.02, 0.01, { r: 0.002, grain: 'x' })
+  for (const s of [-1, 1]) m.box('accent', inW, wallH, 0.02, 0, floorY + 0.02, 0.01 + s * (inD / 2 + 0.01), { r: 0.002, grain: 'x' })
+  m.cyl('brass', 0.03, 0.03, 0.004, 0, floorY + 0.02, 0.01, { seg: 24 })
   if (o.back !== 0) m.box('accent', w + 0.02, 0.4, 0.02, 0, h, -d / 2 + 0.0, { r: 0.004 })
   faucet(m, 0, h, -d / 2 + 0.07, 'brass', 0.3, 0.2)
   return m.list
@@ -192,17 +238,20 @@ const sinkInox: Builder = (w, h, d) => {
   const topT = 0.04
   const baseH = h - topT
   m.box('dark', w - 0.06, 0.1, d - 0.08, 0, 0, -0.02)
-  m.box('main', w, baseH - 0.1, d - 0.05, 0, 0.1, -0.03, { r: 0.003 })
+  const bw = 0.4
+  const b1x = -w / 2 + 0.2 + bw / 2 + 0.2
+  const bw2 = bw * 0.78
+  const span0 = b1x - bw / 2
+  const span1 = b1x + bw / 2 + 0.03 + bw2
+  carcass(m, -w / 2, w / 2, baseH, d - 0.032, (span0 + span1) / 2, span1 - span0 + 0.04, 0.23, -0.03)
   const nd = split(w, 0.6).n
   for (let i = 0; i < nd; i++) door(m, 'main', -w / 2 + (w / nd) * (i + 0.5), 0.1, d / 2 - 0.05 - T, w / nd, baseH - 0.1, i % 2 ? 'l' : 'r')
-  const bw = 0.4
   const shape = rrect(w + 0.01, d + 0.01, 0.004, 0, 0)
-  const b1x = -w / 2 + 0.2 + bw / 2 + 0.2
   addHole(shape, bw, d - 0.2, 0.02, b1x, -0.02)
   addHole(shape, bw * 0.78, d - 0.2, 0.02, b1x + bw / 2 + 0.03 + bw * 0.39, -0.02)
   m.plan('inox', shape, topT, 0, baseH, 0, { bevel: 0.004 })
-  basin(m, b1x, baseH + topT - 0.003, 0.02, bw, d - 0.2, 0.19)
-  basin(m, b1x + bw / 2 + 0.03 + bw * 0.39, baseH + topT - 0.003, 0.02, bw * 0.78, d - 0.2, 0.15)
+  basin(m, b1x, baseH, 0.02, bw, d - 0.2, 0.16)
+  basin(m, b1x + bw / 2 + 0.03 + bw * 0.39, baseH, 0.02, bw * 0.78, d - 0.2, 0.12)
   // escorredor com sulcos
   const dx0 = -w / 2 + 0.03
   for (let i = 0; i < 9; i++) m.box('dark', 0.34, 0.003, 0.004, dx0 + 0.18, baseH + topT, -d / 2 + 0.1 + i * 0.045 * 0 + (i * (d - 0.2)) / 8, { r: 0.0008 })
@@ -237,11 +286,11 @@ const fridgeBuiltIn: Builder = (w, h, d) => {
   // armários laterais altos e ponte
   for (const s of [-1, 1]) {
     m.box('main', sideW, h - 0.1, d - 0.04, s * (fw / 2 + sideW / 2), 0.1, -0.02, { r: 0.003 })
-    door(m, 'main', s * (fw / 2 + sideW / 2), 0.1, d / 2 - 0.04 - T + 0.0, sideW, h - 0.1, s < 0 ? 'r' : 'l')
+    door(m, 'main', s * (fw / 2 + sideW / 2), 0.1, d / 2 - 0.04, sideW, h - 0.1, s < 0 ? 'r' : 'l')
   }
   m.box('main', fw, h - 2.0, d - 0.04, 0, 2.0, -0.02, { r: 0.003 })
   const bn = 2
-  for (let i = 0; i < bn; i++) door(m, 'main', -fw / 2 + (fw / bn) * (i + 0.5), 2.0, d / 2 - 0.04 - T, fw / bn, h - 2.0, 'none')
+  for (let i = 0; i < bn; i++) door(m, 'main', -fw / 2 + (fw / bn) * (i + 0.5), 2.0, d / 2 - 0.04, fw / bn, h - 2.0, 'none')
   // geladeira inox French door
   const fh = 1.88
   const fd = d - 0.1

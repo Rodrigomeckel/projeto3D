@@ -16,7 +16,7 @@ import {
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
 import type { PhotoSettings } from '../types'
-import type { QualityCfg } from './presets'
+import { BASE_EXPOSURE, type QualityCfg } from './presets'
 
 /** Exposição e balanço de branco em espaço linear (antes do tone mapping). */
 class GradeLinear extends Effect {
@@ -95,7 +95,7 @@ export interface PipelineOpts {
   lite?: boolean
 }
 
-const sig = (o: PipelineOpts) => [o.q.ao, o.q.smaa, o.q.bloom && o.photo.bloom > 0, o.dof && o.q.dof, o.photo.vignette > 0.001, o.photo.sharpen > 0.001, o.ao && o.q.ao !== 'off', o.photo.tone, o.lite].join('|')
+const sig = (o: PipelineOpts) => [o.q.msaa, o.q.ao, o.q.smaa, o.q.bloom && o.photo.bloom > 0, o.dof && o.q.dof, o.photo.vignette > 0.001, o.photo.sharpen > 0.001, o.ao && o.q.ao !== 'off', o.photo.tone, o.lite].join('|')
 
 /** Pipeline de pós-processamento compartilhado pela visualização ao vivo e pela exportação. */
 export class Pipeline {
@@ -120,6 +120,7 @@ export class Pipeline {
       composer.removePass(p)
       ;(p as unknown as { dispose?: () => void }).dispose?.()
     }
+    composer.multisampling = Math.min(o.q.msaa, this.gl.capabilities.maxSamples)
     composer.addPass(new RenderPass(scene, camera))
     const wantAO = o.ao && o.q.ao !== 'off' && !o.lite
     let ao: any
@@ -138,7 +139,7 @@ export class Pipeline {
     }
     let bloom: BloomEffect | undefined
     if (o.q.bloom && o.photo.bloom > 0 && !o.lite) {
-      bloom = new BloomEffect({ intensity: 0.4, luminanceThreshold: 0.85, luminanceSmoothing: 0.2, mipmapBlur: true, radius: 0.7 })
+      bloom = new BloomEffect({ intensity: 0.4, luminanceThreshold: 1.6, luminanceSmoothing: 0.3, mipmapBlur: true, radius: 0.7 })
       effects.push(bloom)
     }
     const g1 = new GradeLinear()
@@ -169,7 +170,7 @@ export class Pipeline {
     if (sig(o) !== this.key) this.build()
     const P = this.passes
     const ph = o.photo
-    P.g1.set(ph.ev + o.camEv + Math.log2(Math.max(0.05, o.exposure)), ph.temp, ph.tint)
+    P.g1.set(ph.ev + o.camEv + Math.log2(Math.max(0.05, o.exposure * BASE_EXPOSURE)), ph.temp, ph.tint)
     P.g2.set(ph.contrast, ph.saturation)
     if (P.ao) {
       P.ao.configuration.aoRadius = 1.4
