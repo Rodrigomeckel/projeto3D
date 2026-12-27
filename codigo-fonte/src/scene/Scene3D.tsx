@@ -14,6 +14,7 @@ import { sceneApi } from './sceneApi'
 import { setMaxAnisotropy } from '../materials/textures'
 import { floorClick } from './interaction'
 import { ItemGizmo } from './ItemGizmo'
+import { ResizeHandles } from './ResizeHandles'
 import { PostFX } from '../render/PostFX'
 import { Reflections } from '../render/Reflections'
 import { useQuality } from '../render/hooks'
@@ -57,6 +58,7 @@ function Bridge() {
         <Furniture />
       </group>
       {!variant && <ItemGizmo />}
+      {!variant && <ResizeHandles />}
       {/* chão de interação (fora dos ambientes) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]} onClick={(e) => floorClick(e, null)} visible={false}>
         <planeGeometry args={[400, 400]} />

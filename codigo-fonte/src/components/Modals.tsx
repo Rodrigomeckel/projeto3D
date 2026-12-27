@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Copy, FilePlus2, FileText, Box, Image as ImageIcon, Printer, Trash2, FileJson, FolderOpen } from 'lucide-react'
+import { Copy, FilePlus2, FileText, Box, Image as ImageIcon, Printer, Trash2, FileJson, FolderOpen, Cloud, CloudOff } from 'lucide-react'
 import { useStore } from '../store/useStore'
 import { Confirm, Field, Modal, Num, Row, Section, Slider, Toggle } from './ui'
 import { SHORTCUTS } from '../hooks/useShortcuts'
 import { deleteProject, duplicateProject, listProjects, loadProject, type ProjectMeta } from '../projects/db'
 import { createProject, openDoc } from '../projects/session'
 import { saveNow } from '../hooks/useAutosave'
+import { CloudModal } from './CloudModal'
+import { deleteRemote, syncLocal } from '../cloud/cloud'
+import { enableCloud, removeFromCloud } from '../cloud/view'
 import { exportGLB, exportJSON, exportPDF, exportPNG } from '../export/exporters'
 import { updateSettings } from '../store/actions'
 import { validateDoc, type Issue } from '../utils/validate'
@@ -20,6 +23,8 @@ export function Modals() {
   switch (modal) {
     case 'projects':
       return <ProjectsModal onClose={close} />
+    case 'cloud':
+      return <CloudModal onClose={close} />
     case 'settings':
       return <SettingsModal onClose={close} />
     case 'calculator':
@@ -47,6 +52,7 @@ function ProjectsModal({ onClose }: { onClose: () => void }) {
   const refresh = () => listProjects().then(setList).catch(() => setList([]))
   useEffect(() => {
     void saveNow({ silent: true, thumb: true }).then(refresh)
+    void syncLocal()
   }, [])
   return (
     <Modal title="Projetos" onClose={onClose} width={820}>
@@ -77,7 +83,10 @@ function ProjectsModal({ onClose }: { onClose: () => void }) {
             <div className="p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-medium">{p.name}</span>
-                {p.id === current && <span className="rounded bg-[rgba(224,164,88,.18)] px-1.5 py-0.5 text-[10px] text-[var(--accent)]">aberto</span>}
+                <span className="flex items-center gap-1.5">
+                  {p.remoteId ? <span title="Sincronizado com a nuvem do casal"><Cloud size={13} className="text-[var(--teal)]" /></span> : p.shared === false ? <span title="Fora da nuvem (privado neste aparelho)"><CloudOff size={13} className="text-[var(--muted)]" /></span> : null}
+                  {p.id === current && <span className="rounded bg-[rgba(224,164,88,.18)] px-1.5 py-0.5 text-[10px] text-[var(--accent)]">aberto</span>}
+                </span>
               </div>
               <div className="mb-2 text-[11px] text-[var(--muted)]">
                 {p.walls} paredes · {p.items} objetos · {new Date(p.updatedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
@@ -108,6 +117,16 @@ function ProjectsModal({ onClose }: { onClose: () => void }) {
                 >
                   <Copy size={14} />
                 </button>
+                {p.shared === false && !p.remoteId && (
+                  <button className="btn-icon" title="Enviar para a nuvem do casal" onClick={async () => { await enableCloud(p.id); setTimeout(refresh, 1500) }}>
+                    <Cloud size={14} />
+                  </button>
+                )}
+                {p.remoteId && (
+                  <button className="btn-icon" title="Parar de sincronizar (remove da nuvem, mantém aqui)" onClick={async () => { await removeFromCloud(p.remoteId!, p.id); refresh() }}>
+                    <CloudOff size={14} />
+                  </button>
+                )}
                 <button className="btn-icon" title="Excluir" onClick={() => setDel(p)}>
                   <Trash2 size={14} />
                 </button>
@@ -119,11 +138,13 @@ function ProjectsModal({ onClose }: { onClose: () => void }) {
       {del && (
         <Confirm
           title="Excluir projeto?"
-          text={`“${del.name}” será excluído permanentemente deste navegador. Esta ação não pode ser desfeita. Se quiser guardar uma cópia, exporte o projeto em JSON antes.`}
+          text={`“${del.name}” será excluído permanentemente deste navegador${del.remoteId ? ' e também da nuvem do casal (seu par deixa de ver)' : ''}. Esta ação não pode ser desfeita. Se quiser guardar uma cópia, exporte o projeto em JSON antes.`}
           onCancel={() => setDel(null)}
           onConfirm={async () => {
             const id = del.id
+            const rid = del.remoteId
             setDel(null)
+            if (rid) await deleteRemote(rid).catch(() => useStore.getState().toast('Não foi possível remover da nuvem agora.', 'error'))
             await deleteProject(id)
             if (id === current) {
               await createProject('Meu Apartamento')

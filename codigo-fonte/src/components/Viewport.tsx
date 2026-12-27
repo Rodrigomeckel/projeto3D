@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Camera, Eye, EyeOff, Footprints, Grid3x3, Home, Layers, Move3d, Moon, Ruler, Square, Sun, Rotate3d, Scaling, Ruler as RulerIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { checkItem } from '../utils/itemCheck'
-import { useStore } from '../store/useStore'
+import { useStore, WALK_ZOOM } from '../store/useStore'
 import { PlanEditor } from '../floorplan/PlanEditor'
 import { Scene3D } from '../scene/Scene3D'
 import { RenderStudio, CompareLayer } from '../render/RenderStudio'
@@ -133,7 +133,7 @@ function Overlay3D() {
               <Footprints className="mx-auto text-[var(--accent)]" />
               <p className="text-[15px] font-semibold">Passeio virtual</p>
               <p className="text-[12.5px] leading-relaxed text-white/70">
-                Use <span className="kbd">W</span> <span className="kbd">A</span> <span className="kbd">S</span> <span className="kbd">D</span> para andar, o <b>mouse</b> para olhar e <span className="kbd">Shift</span> para correr. <span className="kbd">Esc</span> libera o mouse.
+                Use <span className="kbd">W</span> <span className="kbd">A</span> <span className="kbd">S</span> <span className="kbd">D</span> para andar, o <b>mouse</b> para olhar e <span className="kbd">Shift</span> para correr. Role a <b>rodinha</b> para dar zoom (clique nela para voltar ao normal). <span className="kbd">Esc</span> libera o mouse.
               </p>
               <button id="walk-start" className="btn btn-primary mx-auto">
                 Clique para entrar
@@ -153,6 +153,9 @@ function Overlay3D() {
           </div>
           <div className="w-36">
             <Slider label="Altura dos olhos" min={0.4} max={2.2} step={0.05} value={walk.eye} onChange={(v) => set({ walk: { ...walk, eye: v } })} fmt={(v) => `${v.toFixed(2)} m`} />
+          </div>
+          <div className="w-36">
+            <Slider label="Zoom (rodinha)" min={WALK_ZOOM.min} max={WALK_ZOOM.max} step={0.01} value={walk.zoom} onChange={(v) => set({ walk: { ...walk, zoom: v } })} fmt={(v) => `${v.toFixed(1)}×`} />
           </div>
           {tour && (
             <button className="btn" data-testid="tour-stop" onClick={() => set({ walkTour: false })}>

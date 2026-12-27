@@ -25,6 +25,8 @@ export const customId = (catalogId: string) => catalogId.slice(7)
 function register(r: ModelRecord) {
   CUSTOM[r.id] = r
 }
+/** Registra um modelo baixado da nuvem (mesmo formato dos importados). */
+export const registerCustom = register
 
 export async function loadCustomModels() {
   try {
@@ -92,6 +94,7 @@ export function getCustomScene(id: string): Promise<THREE.Group> {
   let p = sceneCache.get(id)
   if (!p) {
     const rec = CUSTOM[id]
+    if (!rec) return Promise.resolve(new THREE.Group())
     p = new GLTFLoader().parseAsync(rec.data.slice(0), '').then((g) => {
       const root = new THREE.Group()
       g.scene.rotation.y = ((rec.rot ?? 0) * Math.PI) / 180

@@ -100,6 +100,7 @@ const sig = (o: PipelineOpts) => [o.q.msaa, o.q.ao, o.q.smaa, o.q.bloom && o.pho
 /** Pipeline de pós-processamento compartilhado pela visualização ao vivo e pela exportação. */
 export class Pipeline {
   composer: EffectComposer
+  private autoClear: boolean
   private passes: { ao?: any; dof?: DepthOfFieldEffect; bloom?: BloomEffect; vig?: VignetteEffect; tone: ToneMappingEffect; g1: GradeLinear; g2: GradeDisplay; sharp?: Sharpen } = null as never
   private key = ''
   private o: PipelineOpts
@@ -107,6 +108,7 @@ export class Pipeline {
 
   constructor(private gl: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.Camera, o: PipelineOpts, w: number, h: number) {
     this.o = o
+    this.autoClear = gl.autoClear // o EffectComposer desliga a limpeza de tela e não religa sozinho
     this.composer = new EffectComposer(gl, { frameBufferType: THREE.HalfFloatType, multisampling: 0 })
     this.size.set(w, h)
     this.build()
@@ -202,5 +204,6 @@ export class Pipeline {
       ;(p as unknown as { dispose?: () => void }).dispose?.()
     }
     this.composer.dispose()
+    this.gl.autoClear = this.autoClear // sem isto, o modo Econômico deixava rastros na imagem
   }
 }

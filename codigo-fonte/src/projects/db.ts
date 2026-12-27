@@ -14,6 +14,8 @@ export interface ProjectRecord {
   ownerId?: string | null
   remoteId?: string | null
   syncedAt?: number | null
+  /** false = projeto privado (não aparece para o par na nuvem) */
+  shared?: boolean
   thumb?: string | null
   doc: ProjectDoc
 }
@@ -26,6 +28,9 @@ export interface ProjectMeta {
   thumb?: string | null
   walls: number
   items: number
+  remoteId?: string | null
+  syncedAt?: number | null
+  shared?: boolean
 }
 
 export interface ModelRecord {
@@ -94,6 +99,7 @@ export async function saveProject(doc: ProjectDoc, thumb?: string | null): Promi
     ownerId: prev?.ownerId ?? null,
     remoteId: prev?.remoteId ?? null,
     syncedAt: prev?.syncedAt ?? null,
+    shared: prev?.shared,
     doc: saved,
   })
   return now
@@ -107,10 +113,31 @@ export async function loadProject(id: string): Promise<ProjectDoc | null> {
 export async function listProjects(): Promise<ProjectMeta[]> {
   const all = await (await db()).getAll('projects')
   return all
-    .map((r) => ({ id: r.id, name: r.name, updatedAt: r.updatedAt, createdAt: r.createdAt, thumb: r.thumb, walls: Object.keys(r.doc.walls).length, items: Object.keys(r.doc.items).length }))
+    .map((r) => ({ id: r.id, name: r.name, updatedAt: r.updatedAt, createdAt: r.createdAt, thumb: r.thumb, walls: Object.keys(r.doc.walls).length, items: Object.keys(r.doc.items).length, remoteId: r.remoteId ?? null, syncedAt: r.syncedAt ?? null, shared: r.shared }))
     .sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
+// ---------- nuvem (Entre Nós) ----------
+export async function getSyncInfo(id: string): Promise<{ remoteId: string | null; syncedAt: number | null; shared: boolean | undefined; thumb: string | null }> {
+  const r = await (await db()).get('projects', id)
+  return { remoteId: r?.remoteId ?? null, syncedAt: r?.syncedAt ?? null, shared: r?.shared, thumb: r?.thumb ?? null }
+}
+/** Marca como enviado sem alterar a data de edição do projeto. */
+export async function markSynced(id: string, remoteId: string | null, t: number | null) {
+  const d = await db()
+  const r = await d.get('projects', id)
+  if (r) await d.put('projects', { ...r, remoteId, syncedAt: t })
+}
+export async function setLocalShared(id: string, shared: boolean) {
+  const d = await db()
+  const r = await d.get('projects', id)
+  if (r) await d.put('projects', { ...r, shared })
+}
+/** Projetos novos ou alterados depois do último envio. */
+export async function listUnsynced(): Promise<ProjectRecord[]> {
+  const all = await (await db()).getAll('projects')
+  return all.filter((r) => r.shared !== false && (!r.remoteId || !r.syncedAt || r.syncedAt < r.updatedAt))
+}
 export async function deleteProject(id: string) {
   await (await db()).delete('projects', id)
 }

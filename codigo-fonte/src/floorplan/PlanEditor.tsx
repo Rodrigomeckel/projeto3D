@@ -1,3 +1,4 @@
+import { HANDLES, handlePoint, startResize } from '../utils/resize'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DoorOpen, Eraser, Grid3x3, Magnet, Maximize2, MousePointer2, Minus, MoveHorizontal, MoveVertical, Pentagon, Ruler, ScanSearch, Slash, Square, SquareDashed, ZoomIn, ZoomOut } from 'lucide-react'
 import { useStore } from '../store/useStore'
@@ -252,6 +253,18 @@ export function PlanEditor() {
         else ctx.fillRect(poly[2].x - 6, poly[2].y - 6, 12, 12)
       }
     }
+    ctx.setLineDash([6, 4])
+    ctx.strokeStyle = TEAL
+    ctx.lineWidth = 1.5
+    for (const d of Object.values(D.dividers ?? {})) {
+      const a = toScreen(d.a)
+      const b = toScreen(d.b)
+      ctx.beginPath()
+      ctx.moveTo(a.x, a.y)
+      ctx.lineTo(b.x, b.y)
+      ctx.stroke()
+    }
+    ctx.setLineDash([])
 
     // paredes
     for (const wl of Object.values(D.walls)) {
@@ -308,6 +321,29 @@ export function PlanEditor() {
         ctx.textAlign = 'center'
         ctx.fillText(shorten(it.name, Math.floor((Math.max(it.w, it.d) * v.s) / 6)), cpt.x, cpt.y + 14)
       }
+    }
+    // alças e medidas do móvel selecionado (desenhadas por cima de tudo)
+    const one = sel.size === 1 ? D.items[[...sel][0]] : undefined
+    if (one && useStore.getState().tool === 'select') {
+      for (const [hx, hz] of HANDLES) {
+        const p = handlePoint(one, hx, hz)
+        const q = toScreen({ x: p.x, y: p.z })
+        ctx.fillStyle = hx && hz ? '#ffffff' : ACCENT
+        ctx.strokeStyle = '#0e1117'
+        ctx.lineWidth = 1
+        ctx.fillRect(q.x - 4, q.y - 4, 8, 8)
+        ctx.strokeRect(q.x - 4, q.y - 4, 8, 8)
+      }
+      const c = toScreen({ x: one.x, y: one.z })
+      const label = `${Math.round(one.w * 100)} × ${Math.round(one.d * 100)} cm`
+      ctx.font = '600 11px Inter, sans-serif'
+      ctx.textAlign = 'center'
+      const tw = ctx.measureText(label).width + 10
+      const top = c.y - (Math.max(one.w, one.d) * v.s) / 2 - 22
+      ctx.fillStyle = 'rgba(0,0,0,0.8)'
+      ctx.fillRect(c.x - tw / 2, top, tw, 16)
+      ctx.fillStyle = '#fff'
+      ctx.fillText(label, c.x, top + 12)
     }
     // rótulos de ambientes
     for (const r of Object.values(D.rooms)) {
@@ -745,6 +781,25 @@ export function PlanEditor() {
           S.set({ dragging: true })
           return
         }
+      }
+    }
+    // alças de tamanho do móvel selecionado
+    if (S.selection.length === 1 && S.doc.items[S.selection[0]] && !(e.shiftKey || e.ctrlKey || e.metaKey)) {
+      const it = S.doc.items[S.selection[0]]
+      // em itens pequenos na tela a área de toque encolhe, para o meio continuar movendo
+      const reach = Math.min(9, (Math.min(it.w, it.d) * view.current.s) / 3.5) / view.current.s
+      const h = HANDLES.find(([hx, hz]) => {
+        const p = handlePoint(it, hx, hz)
+        return dist(raw, { x: p.x, y: p.z }) < Math.max(reach, 4 / view.current.s)
+      })
+      if (h) {
+        canvasRef.current?.releasePointerCapture(e.pointerId)
+        startResize(it.id, h[0], h[1], e.clientX, e.clientY, (cx, cy) => {
+          const r = rectOf()
+          const w = toWorld(cx - r.left, cy - r.top)
+          return { x: w.x, z: w.y }
+        })
+        return
       }
     }
     // alça de redimensionar ambiente

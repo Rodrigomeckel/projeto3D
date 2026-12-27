@@ -9,6 +9,8 @@ import { Modals } from './components/Modals'
 import { useShortcuts } from './hooks/useShortcuts'
 import { useAutosave } from './hooks/useAutosave'
 import { bootstrap } from './projects/session'
+import { ViewBanner } from './components/CloudBits'
+import { installLive } from './cloud/view'
 import { fmtArea, roomArea } from './utils/geometry'
 import { validateDoc } from './utils/validate'
 
@@ -16,6 +18,7 @@ export function App() {
   const [ready, setReady] = useState(false)
   useShortcuts()
   useAutosave()
+  useEffect(() => installLive(), [])
 
   useEffect(() => {
     let alive = true
@@ -57,6 +60,7 @@ function Shell() {
   return (
     <div className="flex h-full flex-col">
       {!full && <TopBar />}
+      {!full && <ViewBanner />}
       <div className="flex min-h-0 flex-1">
         {leftOpen && !full && <LeftSidebar />}
         <div className="flex min-w-0 flex-1 flex-col">
@@ -65,6 +69,7 @@ function Shell() {
         </div>
         {rightOpen && !full && <RightPanel />}
       </div>
+      {full && <ViewBanner compact />}
       <Toasts />
       <Modals />
     </div>

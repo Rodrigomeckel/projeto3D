@@ -1,12 +1,18 @@
 import { useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import { clearRecovery, saveProject, setLastId, writeRecovery } from '../projects/db'
-import { sceneApi } from '../scene/sceneApi'
+import { makeThumb } from '../projects/thumb'
+import { queuePush } from '../cloud/cloud'
 
 let timer: number | undefined
 
 export async function saveNow(opts?: { thumb?: boolean; silent?: boolean }) {
   const s = useStore.getState()
+  if (s.readOnly) {
+    // visualizando o projeto do par: nada é gravado
+    if (!opts?.silent) s.toast('Você está só visualizando este projeto. Faça uma cópia para editar.', 'info')
+    return true
+  }
   s.set({ saveStatus: 'saving' })
   try {
     let thumb: string | null = null
@@ -17,6 +23,7 @@ export async function saveNow(opts?: { thumb?: boolean; silent?: boolean }) {
     // se o documento mudou durante o salvamento, continua "sujo"
     if (useStore.getState().doc === s.doc) useStore.getState().markSaved(t)
     else useStore.getState().set({ saveStatus: 'dirty', lastSavedAt: t })
+    queuePush(s.doc, thumb)
     if (!opts?.silent) useStore.getState().toast('Projeto salvo.', 'success')
     return true
   } catch (e) {
@@ -24,28 +31,6 @@ export async function saveNow(opts?: { thumb?: boolean; silent?: boolean }) {
     useStore.getState().set({ saveStatus: 'error' })
     useStore.getState().toast('Não foi possível salvar no navegador. Exporte um arquivo JSON para não perder o trabalho.', 'error')
     return false
-  }
-}
-
-function makeThumb(): string | null {
-  try {
-    const { gl } = sceneApi
-    if (!gl) return null
-    const src = gl.domElement
-    const c = document.createElement('canvas')
-    c.width = 320
-    c.height = 200
-    const ctx = c.getContext('2d')!
-    const ar = src.width / src.height
-    const tar = 320 / 200
-    let sw = src.width
-    let sh = src.height
-    if (ar > tar) sw = sh * tar
-    else sh = sw / tar
-    ctx.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, 320, 200)
-    return c.toDataURL('image/jpeg', 0.7)
-  } catch {
-    return null
   }
 }
 

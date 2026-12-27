@@ -19,6 +19,7 @@ export function migrateDoc(raw: unknown): ProjectDoc {
     walls: obj(r.walls),
     openings: obj(r.openings),
     rooms: obj(r.rooms),
+    dividers: obj(r.dividers),
     items: obj(r.items),
     dims: obj(r.dims),
     render: { ...DEFAULT_RENDER, ...obj(r.render), photo: { ...DEFAULT_RENDER.photo, ...obj(obj(r.render).photo) } } as ProjectDoc['render'],

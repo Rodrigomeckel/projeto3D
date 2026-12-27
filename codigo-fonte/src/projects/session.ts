@@ -5,16 +5,21 @@ import { buildSample } from '../store/actions'
 import { getLastId, listProjects, loadProject, readRecovery, saveProject, setLastId } from './db'
 import { saveNow } from '../hooks/useAutosave'
 import { loadCustomModels } from '../furniture/custom'
+import { initCloud, syncLocal, trackPresence } from '../cloud/cloud'
 
 export function openDoc(doc: ProjectDoc) {
+  // abrir qualquer projeto próprio encerra a visualização ao vivo do projeto do par
+  useStore.setState({ readOnly: false, remote: null })
   useStore.getState().setDoc(doc, { resetHistory: true })
   setLastId(doc.id)
   useStore.getState().sendCamera('fit')
+  void trackPresence()
 }
 
 /** Inicialização: recupera o último projeto (ou cópia de emergência mais nova). Cria o primeiro projeto se necessário. */
 export async function bootstrap(): Promise<'restored' | 'new' | 'recovered'> {
   await loadCustomModels()
+  void initCloud()
   const recovery = readRecovery()
   try {
     const lastId = getLastId()
@@ -53,4 +58,5 @@ export async function createProject(name: string, sample = false) {
   const doc = sample ? buildSample(base) : base
   await saveProject(doc)
   openDoc(doc)
+  void syncLocal()
 }

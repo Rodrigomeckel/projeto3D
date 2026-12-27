@@ -2,6 +2,10 @@ import { createContext, useContext } from 'react'
 import { create, useStore as useZustand, type StoreApi } from 'zustand'
 import type { EntityKind, MatRef, ProjectDoc, RoomType } from '../types'
 import { newDoc } from './defaults'
+import { reconcileRooms } from '../utils/reconcile'
+
+/** Limites do zoom da câmera no passeio (rodinha do mouse). */
+export const WALK_ZOOM = { min: 0.6, max: 3 }
 
 export type Tool = 'select' | 'wall' | 'room' | 'polyroom' | 'door' | 'window' | 'erase' | 'place' | 'paint' | 'measure'
 export type WallMode = 'free' | 'h' | 'v' | 'diag'
@@ -25,7 +29,7 @@ export type SidebarTab =
   | 'lighting'
   | 'decor'
   | 'materials'
-export type ModalName = 'projects' | 'settings' | 'calculator' | 'export' | 'tutorial' | 'shortcuts' | 'about' | 'validation' | null
+export type ModalName = 'projects' | 'settings' | 'calculator' | 'export' | 'tutorial' | 'shortcuts' | 'about' | 'validation' | 'cloud' | null
 export type CameraCmdName = 'top' | 'iso' | 'front' | 'side' | 'facade' | 'interior' | 'view' | 'fit'
 export interface CameraCmd {
   name: CameraCmdName
@@ -50,6 +54,9 @@ export interface Store {
   dirty: boolean
   saveStatus: SaveStatus
   lastSavedAt: number | null
+  /** visualizando o projeto do par ao vivo: nenhuma edição é aplicada nem salva */
+  readOnly: boolean
+  remote: { id: string; owner: string; ownerName: string; localId: string; name: string; version: number } | null
 
   // ----- UI -----
   tool: Tool
@@ -85,7 +92,7 @@ export interface Store {
   ceilingOverride: boolean | null
   showGrid: boolean
   showDims: boolean
-  walk: { speed: number; eye: number }
+  walk: { speed: number; eye: number; zoom: number }
   modal: ModalName
   cameraCmd: CameraCmd | null
   dragging: boolean
@@ -124,6 +131,8 @@ export const mainStore = create<Store>()((set, get) => ({
   dirty: false,
   saveStatus: 'saved',
   lastSavedAt: null,
+  readOnly: false,
+  remote: null,
 
   tool: 'select',
   wallKind: 'internal',
@@ -151,7 +160,7 @@ export const mainStore = create<Store>()((set, get) => ({
   ceilingOverride: null,
   showGrid: true,
   showDims: true,
-  walk: { speed: 1.5, eye: 1.65 },
+  walk: { speed: 1.5, eye: 1.65, zoom: 1 },
   modal: null,
   cameraCmd: null,
   dragging: false,
@@ -167,7 +176,7 @@ export const mainStore = create<Store>()((set, get) => ({
 
   setDoc: (doc, opts) =>
     set((s) => ({
-      doc,
+      doc: opts?.resetHistory ? reconcileRooms(doc) : doc,
       past: opts?.resetHistory ? [] : s.past,
       future: opts?.resetHistory ? [] : s.future,
       selection: opts?.resetHistory ? [] : s.selection,
@@ -178,8 +187,11 @@ export const mainStore = create<Store>()((set, get) => ({
 
   mutate: (fn, opts) => {
     const s = get()
-    const next = fn(s.doc)
+    if (s.readOnly) return
+    let next = fn(s.doc)
     if (next === s.doc) return
+    // parede ou divisão mudou: atualiza os ambientes no mesmo passo do desfazer
+    if (!opts?.transient && (next.walls !== s.doc.walls || next.dividers !== s.doc.dividers)) next = reconcileRooms(next)
     const now = Date.now()
     const coalesce = !!opts?.key && opts.key === s.lastKey && now - s.lastTs < 900
     const pushHistory = !opts?.transient && !coalesce
@@ -201,12 +213,18 @@ export const mainStore = create<Store>()((set, get) => ({
 
   endGesture: () => {
     const s = get()
-    if (s.past.length && s.past[s.past.length - 1] === s.doc) set({ past: s.past.slice(0, -1) })
+    const before = s.past[s.past.length - 1]
+    if (before === s.doc) return set({ past: s.past.slice(0, -1) })
+    // fim de um arraste de parede
+    if (before && before.walls !== s.doc.walls) {
+      const doc = reconcileRooms(s.doc)
+      if (doc !== s.doc) set({ doc })
+    }
   },
 
   undo: () => {
     const s = get()
-    if (!s.past.length) return
+    if (s.readOnly || !s.past.length) return
     const prev = s.past[s.past.length - 1]
     set({
       doc: prev,
@@ -221,7 +239,7 @@ export const mainStore = create<Store>()((set, get) => ({
 
   redo: () => {
     const s = get()
-    if (!s.future.length) return
+    if (s.readOnly || !s.future.length) return
     const nxt = s.future[0]
     set({
       doc: nxt,
@@ -248,7 +266,8 @@ export const mainStore = create<Store>()((set, get) => ({
         next = [...cur]
       }
       // "Mover grupo" só existe enquanto há 2+ itens selecionados
-      return { selection: next, ...(next.length < 2 && s.groupMove ? { groupMove: false } : {}) }
+      const oneRoom = next.length === 1 && !!s.doc.rooms[next[0]] && s.tool === 'select' && s.mode === 'edit' && s.tab !== 'ceilings'
+      return { selection: next, ...(oneRoom ? { tab: 'floors' as const, leftOpen: true } : {}), ...(next.length < 2 && s.groupMove ? { groupMove: false } : {}) }
     }),
 
   toast: (text, kind = 'info') => {

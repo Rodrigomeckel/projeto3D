@@ -81,6 +81,13 @@ export type RoomType =
  * Ambiente. x,y,w,d descrevem a área LIVRE interna (face a face das paredes); para ambientes
  * com formato livre, `poly` guarda o polígono real e x,y,w,d são apenas a caixa envolvente.
  */
+export interface Divider {
+  id: string
+  a: Vec2
+  b: Vec2
+  roomId?: string
+}
+
 export interface Room {
   id: string
   /** polígono da área livre (metros). Ausente = retângulo x,y,w,d */
@@ -307,6 +314,8 @@ export interface ProjectDoc {
   walls: Record<string, Wall>
   openings: Record<string, Opening>
   rooms: Record<string, Room>
+  /** linhas que separam pisos em áreas abertas */
+  dividers?: Record<string, Divider>
   items: Record<string, Item>
   dims: Record<string, Dim>
   /** derivado das paredes; gravado para consulta/exportação */

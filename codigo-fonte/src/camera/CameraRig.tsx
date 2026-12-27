@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, PointerLockControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { useStore } from '../store/useStore'
+import { useStore, WALK_ZOOM } from '../store/useStore'
+import { focalToFov, useRenderUI } from '../render/ui'
 import { bounds, closestOnSegment } from '../utils/geometry'
 import { sceneApi } from '../scene/sceneApi'
 
@@ -119,6 +120,9 @@ function OrbitRig() {
 }
 
 // -------------------------------------------------------------- passeio virtual
+/** Campo de visão do passeio: a lente do renderizador (45° por padrão) dividida pelo zoom. */
+const walkFov = (zoom: number) => (Math.atan(Math.tan((focalToFov(useRenderUI.getState().focal) * Math.PI) / 360) / zoom) * 360) / Math.PI
+
 function WalkRig() {
   const { camera, gl } = useThree()
   const box = useBox()
@@ -134,8 +138,6 @@ function WalkRig() {
     const start = rooms[0] ? { x: rooms[0].x + rooms[0].w / 2, z: rooms[0].y + rooms[0].d / 2 } : { x: box.cx, z: box.cz }
     camera.position.set(start.x, s.walk.eye, start.z)
     camera.rotation.set(0, 0, 0)
-    ;(camera as THREE.PerspectiveCamera).fov = 70
-    ;(camera as THREE.PerspectiveCamera).updateProjectionMatrix()
     const down = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return
       keys.current[e.code] = true
@@ -146,8 +148,6 @@ function WalkRig() {
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
-      ;(camera as THREE.PerspectiveCamera).fov = 45
-      ;(camera as THREE.PerspectiveCamera).updateProjectionMatrix()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -259,5 +259,46 @@ function WalkRig() {
     window.addEventListener('click', onClick)
     return () => window.removeEventListener('click', onClick)
   }, [])
+  // zoom pela rodinha: muda a lente, sem tirar a câmera do lugar (não atravessa paredes)
+  useEffect(() => {
+    const setZoom = (zoom: number) => {
+      const s = useStore.getState()
+      s.set({ walk: { ...s.walk, zoom: THREE.MathUtils.clamp(zoom, WALK_ZOOM.min, WALK_ZOOM.max) } })
+    }
+    // com o mouse preso os eventos vêm do canvas; solto, só valem sobre a cena (não sobre os painéis)
+    const inScene = (e: Event) => document.pointerLockElement === gl.domElement || e.target === gl.domElement
+    const onWheel = (e: WheelEvent) => {
+      if (!inScene(e)) return
+      e.preventDefault()
+      const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY // alguns navegadores informam em linhas
+      setZoom(useStore.getState().walk.zoom * Math.exp(-THREE.MathUtils.clamp(px, -240, 240) * 0.0016))
+    }
+    const onMiddle = (e: MouseEvent) => {
+      if (e.button !== 1 || !inScene(e)) return
+      e.preventDefault()
+      setZoom(1)
+    }
+    setZoom(1)
+    window.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('mousedown', onMiddle)
+    return () => {
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('mousedown', onMiddle)
+      ;(camera as THREE.PerspectiveCamera).fov = walkFov(1)
+      ;(camera as THREE.PerspectiveCamera).updateProjectionMatrix()
+    }
+  }, [camera, gl])
+  // prioridade -2: roda antes da correção de perspectiva do renderizador
+  useFrame((_, dt) => {
+    const cam = camera as THREE.PerspectiveCamera
+    const zoom = useStore.getState().walk.zoom
+    // aproximado, o olhar fica mais lento para continuar fácil de controlar
+    if (lockRef.current) lockRef.current.pointerSpeed = Math.min(1, 1 / zoom)
+    const want = walkFov(zoom)
+    if (Math.abs(cam.fov - want) < 0.01) return
+    cam.fov = THREE.MathUtils.damp(cam.fov, want, 14, Math.min(dt, 0.1))
+    cam.updateProjectionMatrix()
+  }, -2)
+
   return <PointerLockControls ref={lockRef} onLock={() => useStore.getState().set({ walkLocked: true })} onUnlock={() => useStore.getState().set({ walkLocked: false })} domElement={gl.domElement} />
 }

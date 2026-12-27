@@ -125,11 +125,11 @@ export async function renderStill(o: StillOpts, onProgress: (p: number, label: s
   const shift = useRenderUI.getState().shift
   const saved = await beginOffscreen(o.width, o.height)
   let pipe: Pipeline | null = null
+  const prevTM = gl.toneMapping
   try {
     onProgress(0.02, 'Preparando a cena…')
     cam.aspect = o.width / o.height
     cam.updateProjectionMatrix()
-    const prevTM = gl.toneMapping
     gl.toneMapping = THREE.NoToneMapping
     pipe = new Pipeline(gl, scene, cam, currentPipelineOpts(cfg), o.width, o.height)
     const acc = document.createElement('canvas')
@@ -156,7 +156,6 @@ export async function renderStill(o: StillOpts, onProgress: (p: number, label: s
       onProgress(0.08 + 0.84 * ((k + 1) / n), `Subquadro ${k + 1} de ${n}`)
       await tick()
     }
-    gl.toneMapping = prevTM
     onProgress(0.95, 'Codificando a imagem…')
     await tick()
     const blob: Blob | null = await new Promise((res) => acc.toBlob(res, mimeOf(o.format), o.quality))
@@ -165,6 +164,7 @@ export async function renderStill(o: StillOpts, onProgress: (p: number, label: s
     return blob
   } finally {
     pipe?.dispose()
+    gl.toneMapping = prevTM // também ao cancelar
     endOffscreen(saved)
   }
 }

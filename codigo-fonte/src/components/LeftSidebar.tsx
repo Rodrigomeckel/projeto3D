@@ -1,3 +1,6 @@
+import { dividerAxis, moveDivider, removeDivider, splitRoom } from '../store/dividers'
+import { updateRoom } from '../store/actions'
+import { fmtArea, roomArea } from '../utils/geometry'
 import { useMemo, useState, type ReactNode } from 'react'
 import {
   Armchair, WashingMachine, Palette, Box, Bath, BrickWall, Building2, CookingPot, DoorOpen, Eraser, Flower2, Lamp, LayoutGrid, MousePointer2, Paintbrush, PanelTop, Search, Square, SquareDashed, Layers, Wand2, Sofa, BedDouble,
@@ -359,6 +362,45 @@ function OpeningsTab({ type }: { type: 'door' | 'window' }) {
 }
 
 // ------------------------------------------------------------------ pisos e tetos
+/** Cabeçalho do ambiente clicado: nome, medidas, cor do piso e divisões. */
+function RoomFloor({ id }: { id: string }) {
+  const room = useStore((s) => s.doc.rooms[id])
+  const dividers = useStore((s) => s.doc.dividers)
+  if (!room) return null
+  const near = Object.values(dividers ?? {}).filter((v) => {
+    const k = dividerAxis(v)
+    const [lo, size] = k === 'x' ? [room.x, room.w] : [room.y, room.d]
+    return Math.abs(v.a[k] - lo) < 0.02 || Math.abs(v.a[k] - lo - size) < 0.02
+  })
+  return (
+    <div className="mb-3 space-y-2 rounded-lg border border-[var(--accent)]/50 p-2" data-testid="room-floor">
+      <input className="input" value={room.name} onChange={(e) => updateRoom(id, { name: e.target.value })} aria-label="Nome do ambiente" />
+      <p className="text-[11.5px] text-[var(--muted)]">
+        {fmtArea(roomArea(room))} · {room.w.toFixed(2)} × {room.d.toFixed(2)} m. O piso preenche o ambiente sozinho.
+      </p>
+      <MaterialSelect value={room.floor} onChange={(m) => updateRoom(id, { floor: m }, `rf${id}`)} categories={['Madeira', 'Porcelanato', 'Mármore', 'Granito', 'Cimento e concreto', 'Texturas diversas']} />
+      <div className="text-[11px] text-[var(--muted)]">Área aberta? Divida para ter dois pisos:</div>
+      <div className="flex gap-1">
+        <button className="btn flex-1 !px-1 text-[11px]" data-testid="split-x" onClick={() => splitRoom(id, 'x')}>Dividir | vertical</button>
+        <button className="btn flex-1 !px-1 text-[11px]" data-testid="split-y" onClick={() => splitRoom(id, 'y')}>Dividir — horizontal</button>
+      </div>
+      {near.map((v) => {
+        const k = dividerAxis(v)
+        return (
+          <div key={v.id} className="flex items-end gap-1">
+            <div className="flex-1">
+              <Field label={k === 'x' ? 'Divisão: posição da esquerda p/ direita' : 'Divisão: posição de cima p/ baixo'}>
+                <Num value={v.a[k]} scale={100} step={5} decimals={0} suffix="cm" onChange={(n) => moveDivider(v.id, n)} />
+              </Field>
+            </div>
+            <button className="btn !px-2 text-[11px]" onClick={() => removeDivider(v.id)}>Juntar</button>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function SurfaceTab({ slot }: { slot: 'floor' | 'ceiling' }) {
   const doc = useStore((s) => s.doc)
   const selection = useStore((s) => s.selection)
@@ -382,6 +424,7 @@ function SurfaceTab({ slot }: { slot: 'floor' | 'ceiling' }) {
   const showCeil = ceilingOverride !== null ? ceilingOverride : mode === 'walk' || mode === 'render' || mode === 'presentation'
   return (
     <div>
+      {slot === 'floor' && selRooms.length === 1 && doc.rooms[selRooms[0]] && <RoomFloor id={selRooms[0]} />}
       {slot === 'ceiling' && (
         <>
           <div className="section-title !mt-0">Teto</div>

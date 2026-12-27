@@ -7,6 +7,7 @@ import { renameProject } from '../store/actions'
 import { saveNow } from '../hooks/useAutosave'
 import { exportPNG, importJSONFile } from '../export/exporters'
 import { setMode } from '../store/ui'
+import { CloudButton, PeerChip } from './CloudBits'
 
 const MODES: Array<{ id: ViewMode; label: string; icon: React.ReactNode }> = [
   { id: 'edit', label: 'Edição', icon: <PenLine size={14} /> },
@@ -71,6 +72,8 @@ export function TopBar() {
       <button className="btn" onClick={() => set({ modal: 'projects' })} title="Abrir, criar e gerenciar projetos">
         <FolderOpen size={14} /> <span className="hidden 2xl:inline">Projetos</span>
       </button>
+      <CloudButton />
+      <PeerChip />
 
       <div className="mx-1 h-6 w-px bg-[var(--line)]" />
 

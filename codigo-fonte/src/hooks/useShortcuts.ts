@@ -39,6 +39,7 @@ export const SHORTCUTS: Array<[string, string]> = [
   ['G', 'Mostrar/ocultar grade'],
   ['F', 'Enquadrar projeto'],
   ['WASD + mouse', 'Passeio virtual (Shift corre)'],
+  ['Rodinha (no passeio)', 'Zoom da câmera (clicar nela volta ao normal)'],
   ['?', 'Ver atalhos'],
 ]
 

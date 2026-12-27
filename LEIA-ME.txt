@@ -27,7 +27,7 @@ NOVIDADES DA V3 (design de interiores)
 - Estilos (10): paleta + materiais + luz; sempre PRE-VISUALIZA e so aplica ao confirmar.
 - Filtros do 3D (so decoracao, so iluminacao, so estrutura), ocultar objeto selecionado.
 - Aba Importados: importe .glb/.gltf, defina nome, categoria, medidas e orientacao; vao dentro do JSON exportado.
-- Passeio virtual com WASD + Tour automatico pelos ambientes.
+- Passeio virtual com WASD (rodinha do mouse = zoom) + Tour automatico pelos ambientes.
 
 NOVIDADES DA V5 (selecao/movimentacao confiavel + ajustes graficos)
 - CAUSA DO BUG DE MOVIMENTACAO (corrigida): (1) o clique atravessava paredes e arrastava o movel escondido atras delas;
@@ -154,3 +154,34 @@ REALISMO E CORRECOES - V7
   folhas) ou desligue "Contexto externo (jardim, rua)" nas configuracoes.
 - O projeto de exemplo teve a cozinha e alguns moveis reposicionados. Isso so vale para um exemplo NOVO; seus projetos
   salvos nao sao alterados.
+
+V7.1
+- Passeio: zoom com a rodinha do mouse (de 0,6x a 3x). Clicar na rodinha volta ao normal; a barra de baixo tambem
+  tem o controle "Zoom".
+- Corrigido: na qualidade Economico a imagem deixava rastros depois de ter usado outra qualidade.
+
+V7.2 - PISO POR COMODO
+- As paredes agora separam os comodos sozinhas (inclusive em projetos ja salvos), mantendo nome e piso.
+- Clique no comodo (planta ou 3D): a aba Pisos abre com o material e a cor so daquele ambiente.
+- Area aberta: "Dividir" cria dois pisos sem parede; ajuste a posicao ou clique em "Juntar".
+
+V7.3 - REDIMENSIONAR ARRASTANDO
+- Selecione um movel e puxe as alcas: laranja muda um lado, branca (canto) muda largura e profundidade.
+  Funciona na planta e no 3D; o lado oposto fica parado. Passos de 5 cm (Alt = 1 cm), Esc cancela.
+
+================================================================
+NUVEM DO CASAL (Entre Nós) — novidade
+================================================================
+O Studio agora salva os projetos na nuvem do Entre Nós (Supabase) e permite ver o projeto do par em tempo real.
+
+1) No Supabase do Entre Nós, abra o SQL Editor e rode o arquivo supabase/migrations/005_studio_arch.sql (uma vez; é seguro repetir).
+2) Abra o index.html, clique em "Nuvem" na barra superior e entre com o MESMO usuário e senha do Entre Nós.
+3) Pronto: seus projetos sobem sozinhos a cada salvamento (funciona offline: sobe quando a internet voltar).
+   - "Projetos de <par>": botão "Ver ao vivo" (somente leitura, atualiza sozinho quando o par edita) e "Fazer uma cópia" (para editar).
+   - "Meus projetos na nuvem": escolha se cada projeto é compartilhado ou privado, baixe em outro aparelho ou remova da nuvem.
+   - Modelos .glb importados também sobem (Storage privado do casal) para o par conseguir ver.
+Observações:
+   - Imagens/panoramas/vídeos renderizados continuam só neste aparelho.
+   - Se hospedar o Studio na mesma pasta do Entre Nós (pasta /studio), o login é compartilhado automaticamente.
+   - Código novo em codigo-fonte/src/cloud/ (cloud.ts = rede/sincronização, view.ts = ver ao vivo/cópia) e components/CloudModal.tsx e CloudBits.tsx.
+   - Para recompilar: cd codigo-fonte && npm install && npm run build
