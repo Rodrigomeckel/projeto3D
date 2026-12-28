@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  Box, Calculator, Camera, Check, Download, FolderOpen, HelpCircle, Loader2, Redo2, Save, Settings, Undo2, Upload, AlertTriangle, Map as MapIcon, Columns2, Eye, Presentation, Image as ImageIcon, Footprints, PenLine, Axis3d, Scissors,
+  Box, Calculator, Camera, Check, Download, FolderOpen, HelpCircle, Loader2, Redo2, Save, Settings, Undo2, Upload, AlertTriangle, Map as MapIcon, Columns2, Eye, Presentation, Image as ImageIcon, Footprints, PenLine, Axis3d, Scissors, ScanLine,
 } from 'lucide-react'
 import { useStore, type ViewMode } from '../store/useStore'
 import { renameProject } from '../store/actions'
@@ -118,6 +118,9 @@ export function TopBar() {
       />
       <button className="btn" onClick={() => set({ modal: 'calculator' })} title="Calculadora de materiais">
         <Calculator size={14} /> <span className="hidden 2xl:inline">Materiais</span>
+      </button>
+      <button className="btn" data-testid="plan-import-button" onClick={() => set({ modal: 'planimport' })} title="Criar o 3D a partir de uma foto ou imagem de planta baixa (PNG/JPG). Também pode arrastar a imagem para a tela.">
+        <ScanLine size={14} /> <span className="hidden xl:inline">Planta por foto</span>
       </button>
       <button className="btn" onClick={() => fileRef.current?.click()} title="Importar projeto (.json)">
         <Upload size={14} /> <span className="hidden 2xl:inline">Importar</span>

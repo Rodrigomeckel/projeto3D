@@ -29,7 +29,7 @@ export type SidebarTab =
   | 'lighting'
   | 'decor'
   | 'materials'
-export type ModalName = 'projects' | 'settings' | 'calculator' | 'export' | 'tutorial' | 'shortcuts' | 'about' | 'validation' | 'cloud' | null
+export type ModalName = 'projects' | 'settings' | 'calculator' | 'export' | 'tutorial' | 'shortcuts' | 'about' | 'validation' | 'cloud' | 'planimport' | null
 export type CameraCmdName = 'top' | 'iso' | 'front' | 'side' | 'facade' | 'interior' | 'view' | 'fit'
 export interface CameraCmd {
   name: CameraCmdName

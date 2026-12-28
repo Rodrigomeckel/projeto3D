@@ -7,6 +7,7 @@ import { deleteProject, duplicateProject, listProjects, loadProject, type Projec
 import { createProject, openDoc } from '../projects/session'
 import { saveNow } from '../hooks/useAutosave'
 import { CloudModal } from './CloudModal'
+import { PlanImportModal } from '../planimport/PlanImportModal'
 import { deleteRemote, syncLocal } from '../cloud/cloud'
 import { enableCloud, removeFromCloud } from '../cloud/view'
 import { exportGLB, exportJSON, exportPDF, exportPNG } from '../export/exporters'
@@ -23,6 +24,8 @@ export function Modals() {
   switch (modal) {
     case 'projects':
       return <ProjectsModal onClose={close} />
+    case 'planimport':
+      return <PlanImportModal onClose={close} />
     case 'cloud':
       return <CloudModal onClose={close} />
     case 'settings':

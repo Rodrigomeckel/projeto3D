@@ -9,6 +9,7 @@ import { Modals } from './components/Modals'
 import { useShortcuts } from './hooks/useShortcuts'
 import { useAutosave } from './hooks/useAutosave'
 import { bootstrap } from './projects/session'
+import { usePlanDrop } from './planimport/drop'
 import { ViewBanner } from './components/CloudBits'
 import { installLive } from './cloud/view'
 import { fmtArea, roomArea } from './utils/geometry'
@@ -17,6 +18,7 @@ import { validateDoc } from './utils/validate'
 export function App() {
   const [ready, setReady] = useState(false)
   useShortcuts()
+  const dropping = usePlanDrop(ready)
   useAutosave()
   useEffect(() => installLive(), [])
 
@@ -49,7 +51,16 @@ export function App() {
       </div>
     )
 
-  return <Shell />
+  return (
+    <>
+      <Shell />
+      {dropping && (
+        <div className="pointer-events-none fixed inset-3 z-[70] grid place-items-center rounded-2xl border-2 border-dashed border-[var(--accent)] bg-black/70 text-[16px] font-medium">
+          Solte a imagem da planta baixa (PNG, JPG ou JPEG)
+        </div>
+      )}
+    </>
+  )
 }
 
 function Shell() {

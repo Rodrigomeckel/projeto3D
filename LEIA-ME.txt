@@ -185,3 +185,19 @@ Observações:
    - Se hospedar o Studio na mesma pasta do Entre Nós (pasta /studio), o login é compartilhado automaticamente.
    - Código novo em codigo-fonte/src/cloud/ (cloud.ts = rede/sincronização, view.ts = ver ao vivo/cópia) e components/CloudModal.tsx e CloudBits.tsx.
    - Para recompilar: cd codigo-fonte && npm install && npm run build
+
+================================================================
+PLANTA POR FOTO — novidade
+================================================================
+Arraste uma imagem PNG/JPG/JPEG de planta baixa para qualquer lugar do programa (ou botão "Planta por foto").
+1) O programa marca paredes (laranja), portas (verde) e janelas (azul). Funciona sem internet.
+2) Escala: use "Medir escala" (2 cliques numa medida conhecida) ou digite a "Largura total". Sem isso a medida é só estimada.
+3) Corrija com Parede / Porta / Janela / Apagar e clique em "Criar modelo 3D". Cria um projeto NOVO; o atual não muda.
+Leitura com IA (opcional): lê as cotas escritas e os nomes dos ambientes. Precisa de internet e de uma chave da API
+da Anthropic (cobrada por uso, separada da assinatura do Claude). A chave fica só no navegador.
+LIMITES: a leitura sem IA só reconhece paredes horizontais e verticais (diagonais/curvas: desenhe depois no editor);
+não traz móveis; fotos muito de lado, borradas ou desenhos à mão podem exigir correções.
+
+MEDIDAS ESCRITAS NA IMAGEM (versão 2): o programa lê cotas (ex.: 6,35), áreas (ex.: 15,26 m²) e nomes, sem internet,
+e calcula a escala sozinho. A leitura leva alguns segundos; o botão "Criar modelo 3D" libera quando termina.
+Em plantas coloridas ou muito pequenas pode faltar parede: complete com a ferramenta "Parede" antes de criar.
