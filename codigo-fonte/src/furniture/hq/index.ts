@@ -4,6 +4,7 @@ import { JOINERY } from './joinery'
 import { KITCHEN } from './kitchen'
 import { BATH } from './bath'
 import { LIVING } from './living'
+import { CORNER } from './corner'
 
 export const HQ_BUILDERS: Record<string, Builder> = {
   ...BEDS,
@@ -11,4 +12,5 @@ export const HQ_BUILDERS: Record<string, Builder> = {
   ...KITCHEN,
   ...BATH,
   ...LIVING,
+  ...CORNER,
 }

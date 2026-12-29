@@ -201,3 +201,11 @@ não traz móveis; fotos muito de lado, borradas ou desenhos à mão podem exigi
 MEDIDAS ESCRITAS NA IMAGEM (versão 2): o programa lê cotas (ex.: 6,35), áreas (ex.: 15,26 m²) e nomes, sem internet,
 e calcula a escala sozinho. A leitura leva alguns segundos; o botão "Criar modelo 3D" libera quando termina.
 Em plantas coloridas ou muito pequenas pode faltar parede: complete com a ferramenta "Parede" antes de criar.
+
+
+COZINHA DE CANTO (PEÇAS EM L)
+- Menu Cozinha > "Bancadas e pias": "L com pia", "L pia+fogão" (pia e cooktop) e "L lisa".
+- Menu Cozinha > "Armários": "L aéreo".
+- "esq." e "dir." indicam o lado da perna lateral, olhando de frente para a parede do fundo.
+- Arraste para perto de um canto: a peça gira sozinha e encosta nas duas paredes (com o ímã ligado; Alt desliga).
+- Largura, profundidade, materiais do armário e do tampo podem ser alterados nas propriedades.

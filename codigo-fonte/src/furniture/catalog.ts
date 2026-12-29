@@ -33,6 +33,8 @@ export interface CatalogItem {
   free?: boolean
   /** encosta a parte de trás na parede ao arrastar */
   wallBack?: boolean
+  /** móvel em L: lado da perna lateral (o ímã encaixa no canto das paredes) */
+  corner?: 'left' | 'right'
   /** modelo de alta qualidade (geometria suave, mais polígonos) */
   hq?: boolean
 }

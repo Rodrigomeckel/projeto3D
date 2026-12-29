@@ -8,7 +8,7 @@ import {
 } from '../utils/geometry'
 import { addDim, addWalls, applyMaterial, createPolygonRoom, createRoom, deleteEntities, detectRooms, moveEntities, moveOpening, moveWallEndpoint, placeOpening, resizeRoom } from '../store/actions'
 import { CATALOG_BY_ID, OPENING_STYLE_BY_ID } from '../furniture/catalog'
-import { itemCorners, snapItemPosition } from '../utils/placement'
+import { itemCorners, itemOutline, snapItemPosition } from '../utils/placement'
 import { placeItem } from '../scene/interaction'
 import { ROOM_TYPES, openingDefaults } from '../store/defaults'
 import { snapPlan, type SnapKind } from '../utils/snap'
@@ -150,7 +150,7 @@ export function PlanEditor() {
     const items = Object.values(d.items)
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i]
-      const cs = itemCorners(it)
+      const cs = itemOutline(it)
       if (pointInPoly(p, cs)) return { kind: 'item', id: it.id }
     }
     let bestW: { id: string; dd: number } | null = null
@@ -286,7 +286,7 @@ export function PlanEditor() {
     }
     // móveis
     for (const it of Object.values(D.items)) {
-      const cs = itemCorners(it).map(toScreen)
+      const cs = itemOutline(it).map(toScreen)
       ctx.beginPath()
       cs.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
       ctx.closePath()
@@ -512,7 +512,7 @@ export function PlanEditor() {
       if (cat) {
         const ghost = { catalogId: cat.id, x: m.x, z: m.y, rot: 0, w: cat.w, d: cat.d, h: cat.h } as any
         const p = snapItemPosition(D, ghost, m.x, m.y, false)
-        const cs = itemCorners({ ...ghost, x: p.x, z: p.z, rot: p.rot }).map(toScreen)
+        const cs = itemOutline({ ...ghost, x: p.x, z: p.z, rot: p.rot }).map(toScreen)
         ctx.beginPath()
         cs.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)))
         ctx.closePath()

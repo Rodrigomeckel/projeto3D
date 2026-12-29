@@ -1,7 +1,7 @@
 // Verificação de posicionamento de móveis: paredes, sobreposição, limites, portas, janelas, flutuação.
 import type { Item, Opening, ProjectDoc, Vec2, Wall } from '../types'
 import { CATALOG_BY_ID } from '../furniture/catalog'
-import { itemCorners } from './placement'
+import { itemFootprints } from './placement'
 import { pointInPoly, roomPoly } from './poly'
 import { fmtLen } from './units'
 
@@ -42,6 +42,9 @@ export function convexOverlap(a: Poly, b: Poly, tol = 0): boolean {
   }
   return true
 }
+
+/** Há sobreposição entre alguma parte do móvel e o polígono? */
+const hits = (parts: Poly[], b: Poly, tol: number) => parts.some((p) => convexOverlap(p, b, tol))
 
 const wallRect = (w: Wall, shrink = 0): Poly => {
   const dx = w.b.x - w.a.x
@@ -85,7 +88,7 @@ const isWallMounted = (it: Item) => {
 export function checkItem(doc: ProjectDoc, it: Item): ItemIssue[] {
   const out: ItemIssue[] = []
   const name = it.name
-  const poly = itemCorners(it)
+  const poly = itemFootprints(it)
   const top = it.elev + it.h
   const walls = Object.values(doc.walls)
   const cat = CATALOG_BY_ID[it.catalogId]
@@ -95,7 +98,7 @@ export function checkItem(doc: ProjectDoc, it: Item): ItemIssue[] {
   // paredes
   for (const w of walls) {
     if (it.elev >= w.height - 0.02) continue
-    if (convexOverlap(poly, wallRect(w, 0.0), 0.025)) {
+    if (hits(poly, wallRect(w, 0.0), 0.025)) {
       out.push({ level: 'warn', code: 'wall', text: `${name}: atravessa uma parede.`, ids: [it.id, w.id] })
       break
     }
@@ -106,7 +109,7 @@ export function checkItem(doc: ProjectDoc, it: Item): ItemIssue[] {
     for (const o of Object.values(doc.items)) {
       if (o.id === it.id || isRugLike(o)) continue
       if (it.elev >= o.elev + o.h - 0.03 || o.elev >= top - 0.03) continue // um sobre o outro
-      if (convexOverlap(poly, itemCorners(o), 0.02)) {
+      if (itemFootprints(o).some((q) => hits(poly, q, 0.02))) {
         out.push({ level: 'warn', code: 'overlap', text: `${name} está sobreposto a ${o.name}.`, ids: [it.id, o.id] })
       }
     }
@@ -119,7 +122,7 @@ export function checkItem(doc: ProjectDoc, it: Item): ItemIssue[] {
       const rp = roomPoly(r)
       return pointInPoly({ x: it.x, y: it.z }, rp)
     })
-    const nearWall = walls.some((w) => convexOverlap(poly, wallRect(w, 0), 0))
+    const nearWall = walls.some((w) => hits(poly, wallRect(w, 0), 0))
     if (!inside && !nearWall && !(cat?.category === 'decoracao' && cat.sub === 'Pisos')) out.push({ level: 'warn', code: 'outside', text: `${name}: fora dos limites dos ambientes.`, ids: [it.id] })
   }
 
@@ -131,13 +134,13 @@ export function checkItem(doc: ProjectDoc, it: Item): ItemIssue[] {
       if (o.type === 'door') {
         if (it.elev > o.height) continue
         const zone = openingZone(o, w, o.width * 0.9 + w.thickness / 2)
-        if (convexOverlap(poly, zone, 0.03)) out.push({ level: 'warn', code: 'door', text: `${name}: bloqueia a ${o.name || 'porta'}.`, ids: [it.id, o.id] })
+        if (hits(poly, zone, 0.03)) out.push({ level: 'warn', code: 'door', text: `${name}: bloqueia a ${o.name || 'porta'}.`, ids: [it.id, o.id] })
       } else {
         const sill = o.sill
         const winTop = o.sill + o.height
         if (top <= sill + 0.02 || it.elev >= winTop) continue
         const zone = openingZone(o, w, w.thickness / 2 + 0.3)
-        if (convexOverlap(poly, zone, 0.02)) out.push({ level: 'warn', code: 'window', text: `${name}: bloqueia a ${o.name || 'janela'}.`, ids: [it.id, o.id] })
+        if (hits(poly, zone, 0.02)) out.push({ level: 'warn', code: 'window', text: `${name}: bloqueia a ${o.name || 'janela'}.`, ids: [it.id, o.id] })
       }
     }
   }
@@ -145,8 +148,8 @@ export function checkItem(doc: ProjectDoc, it: Item): ItemIssue[] {
   // flutuando
   if (it.elev > 0.03) {
     const defaultElev = cat?.elev ?? 0
-    const supported = Object.values(doc.items).some((o) => o.id !== it.id && Math.abs(o.elev + o.h - it.elev) < 0.05 && convexOverlap(poly, itemCorners(o), 0))
-    const wallClose = walls.some((w) => convexOverlap(poly, wallRect(w, -0.12), 0))
+    const supported = Object.values(doc.items).some((o) => o.id !== it.id && Math.abs(o.elev + o.h - it.elev) < 0.05 && itemFootprints(o).some((q) => hits(poly, q, 0)))
+    const wallClose = walls.some((w) => hits(poly, wallRect(w, -0.12), 0))
     const intended = Math.abs(it.elev - defaultElev) < 0.02 && defaultElev > 0.03
     if (!supported && !(isWallMounted(it) && wallClose) && !(intended && (wallClose || cat?.category === 'iluminacao'))) {
       if (!(intended && cat?.sub === 'Eletrodomésticos') && !(intended && cat?.sub === 'Escrivaninhas'))

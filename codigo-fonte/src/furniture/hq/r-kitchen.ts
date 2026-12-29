@@ -6,17 +6,17 @@ import { M, addHole, rrect } from './kit'
 import { basin, carcass, cooktop, faucet } from './kitchen'
 import { barPull, knob } from './r-common'
 
-const TOP = 0.036 // espessura do tampo
+export const TOP = 0.036 // espessura do tampo
 
 /** Frente de porta/gaveta com fresta. z = face externa. */
-function front(m: M, x: number, y: number, z: number, w: number, h: number, pull: 'h' | 'vl' | 'vr' | 'none', slot: 'main' | 'accent' = 'main') {
+export function front(m: M, x: number, y: number, z: number, w: number, h: number, pull: 'h' | 'vl' | 'vr' | 'none', slot: 'main' | 'accent' = 'main') {
   m.box(slot, w - 0.004, h - 0.004, 0.019, x, y + 0.002, z - 0.0095, { r: 0.0025, grain: 'y' })
   if (pull === 'h') barPull(m, 'inox', x, y + h - 0.045, z, Math.min(0.3, w * 0.45))
   else if (pull !== 'none') barPull(m, 'inox', x + (pull === 'vl' ? -1 : 1) * (w / 2 - 0.035), y + h - Math.min(0.18, h * 0.3), z, Math.min(0.22, h * 0.45), true)
 }
 
 /** Coluna de gavetas (gaveta rasa em cima, gavetões embaixo). */
-function drawerStack(m: M, x: number, y0: number, y1: number, z: number, w: number) {
+export function drawerStack(m: M, x: number, y0: number, y1: number, z: number, w: number) {
   const h = y1 - y0
   const hs = [h * 0.4, h * 0.37, h * 0.23]
   let y = y0
@@ -27,7 +27,7 @@ function drawerStack(m: M, x: number, y0: number, y1: number, z: number, w: numb
 }
 
 /** Gaveta em cima e porta(s) embaixo. */
-function doorModule(m: M, x: number, y0: number, y1: number, z: number, w: number, side: 'vl' | 'vr') {
+export function doorModule(m: M, x: number, y0: number, y1: number, z: number, w: number, side: 'vl' | 'vr') {
   const dh = 0.17
   front(m, x, y1 - dh, z, w, dh, 'h')
   if (w > 0.66) {
